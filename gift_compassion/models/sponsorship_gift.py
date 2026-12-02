@@ -8,7 +8,6 @@
 #
 ##############################################################################
 import logging
-from datetime import date, timedelta
 
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError
@@ -198,8 +197,8 @@ class SponsorshipGift(models.Model):
         # Set gift currency depending on its invoice currency
         for gift in self:
             gift.currency_id = (
-                self.mapped("invoice_line_ids.move_id.currency_id")
-                or self.sponsorship_id.company_id.currency_id
+                gift.invoice_line_ids.move_id.currency_id
+                or gift.sponsorship_id.company_id.currency_id
                 or self.env.company.currency_id
             )[:1]
 
@@ -411,78 +410,69 @@ class SponsorshipGift(models.Model):
         if sponsorship.project_id.hold_gifts:
             return False, "Sponsorship may have a project with hold gifts"
 
-        threshold_rule = self.env["gift.threshold.settings"].search(
-            [
-                ("gift_type_id", "=", self.gift_type_id.id),
-            ],
+        rule = self.env["gift.threshold.settings"]._get_rule(
+            self.gift_type_id, self.currency_id
         )
-        if threshold_rule:
-            if self.company_id.currency_id != self.invoice_line_ids.move_id.currency_id:
-                current_rate = (
-                    threshold_rule.currency_id.rate
-                    / self.invoice_line_ids.move_id.currency_id.rate
-                )
-            else:
-                current_rate = threshold_rule.currency_id.rate or 1.0
+        if not rule:
+            return True, ""
+        currency = rule.currency_id
+        this_amount = self._amount_in(currency)
+        if this_amount < rule.min_amount:
+            return (
+                False,
+                f"Gift amount is smaller than minimal amount, Gift amount: "
+                f"{this_amount:.2f} {currency.name}, "
+                f"Minimal amount: {rule.min_amount:.2f} {currency.name}.",
+            )
+        if this_amount > rule.max_amount:
+            return (
+                False,
+                f"Gift amount is higher than maximum amount, Gift amount: "
+                f"{this_amount:.2f} {currency.name}, "
+                f"Maximum amount: {rule.max_amount:.2f} {currency.name}.",
+            )
 
-            minimum_amount = threshold_rule.min_amount
-            maximum_amount = threshold_rule.max_amount
-            this_amount = self.amount * current_rate
-
-            if this_amount < minimum_amount:
+        if rule.yearly_threshold:
+            # other gifts of this year for the same sponsorship
+            first_january = fields.Date.today().replace(day=1, month=1)
+            next_january = first_january.replace(year=first_january.year + 1)
+            other_gifts = self.search(
+                [
+                    ("id", "!=", self.id),
+                    ("sponsorship_id", "=", sponsorship.id),
+                    ("gift_type_id", "=", self.gift_type_id.id),
+                    ("gift_date", ">=", first_january),
+                    ("gift_date", "<", next_january),
+                ]
+            )
+            total_amount = this_amount + sum(
+                gift._amount_in(currency) for gift in other_gifts
+            )
+            yearly_maximum = rule.max_amount * rule.gift_frequency
+            if total_amount > yearly_maximum:
                 return (
                     False,
-                    f"""Gift amount is smaller than minimal amount, Gift amount:
-                    {round(this_amount, 2)}$,
-                Minimal amount :{round(minimum_amount, 2)}$. """,
+                    f"Yearly threshold exceed: total amount: {total_amount:.2f} "
+                    f"{currency.name}, Yearly threshold: {rule.max_amount:.2f}"
+                    f"*{rule.gift_frequency} = {yearly_maximum:.2f} {currency.name}",
                 )
-            if this_amount > maximum_amount:
-                return (
-                    False,
-                    f"""Gift amount is higher than maximum amount, Gift amount:
-                    {round(this_amount, 2)}$,
-                Maximum amount :{round(maximum_amount, 2)}$. """,
-                )
-
-            if threshold_rule.yearly_threshold:
-                # search other gifts for the same sponsorship.
-                # we will compare the date with the first january of the
-                # current year
-                next_year = fields.Date.to_string(
-                    (date.today() + timedelta(days=365)).replace(month=1, day=1)
-                )
-                firstJanuaryOfThisYear = fields.Date.today().replace(day=1, month=1)
-
-                other_gifts = self.search(
-                    [
-                        ("sponsorship_id", "=", sponsorship.id),
-                        ("gift_type_id", "=", self.gift_type_id.id),
-                        ("gift_date", ">=", firstJanuaryOfThisYear),
-                        ("gift_date", "<", next_year),
-                    ]
-                )
-
-                total_amount = this_amount
-                if other_gifts:
-                    total_amount += sum(
-                        other_gifts.mapped(
-                            lambda gift: gift.amount_us_dollars
-                            or gift.amount * current_rate
-                        )
-                    )
-
-                if total_amount > (maximum_amount * threshold_rule.gift_frequency):
-                    return (
-                        False,
-                        f"""Yearly threshold exceed: total_amount:
-                        {round(total_amount)}$, Yearly threshold:
-                        {round(maximum_amount, 2)}*{round(
-                            threshold_rule.gift_frequency, 2)}
-                        = {round(maximum_amount * threshold_rule.gift_frequency, 2)}$
-                        """,
-                    )
 
         return True, ""
+
+    def _amount_in(self, currency):
+        """The gift amount in the currency: the amount GMC received when the
+        gift is sent and the currency is USD, else converted on the gift
+        date."""
+        self.ensure_one()
+        if currency == self.currency_usd and self.amount_us_dollars:
+            return self.amount_us_dollars
+        return self.currency_id._convert(
+            self.amount,
+            currency,
+            self.company_id or self.env.company,
+            self.gift_date or fields.Date.today(),
+            round=False,
+        )
 
     def on_send_to_connect(self):
         self.write({"state": "open"})
