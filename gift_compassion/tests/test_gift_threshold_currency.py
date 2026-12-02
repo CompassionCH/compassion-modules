@@ -17,7 +17,18 @@ class TestGiftThresholdCurrency(TransactionCase):
         super().setUpClass()
         cls.env = cls.env(context=dict(cls.env.context, no_upsert=True))
         cls.usd = cls.env.ref("base.USD")
-        cls.company_currency = cls.env.company.currency_id
+        # an office of its own, never in USD whatever the database
+        cls.company_currency = cls.env.ref("base.EUR")
+        (cls.usd | cls.company_currency).active = True
+        cls.company = cls.env["res.company"].create(
+            {"name": "Threshold Office", "currency_id": cls.company_currency.id}
+        )
+        cls.env = cls.env(
+            context=dict(
+                cls.env.context,
+                allowed_company_ids=[cls.company.id, cls.env.company.id],
+            )
+        )
         cls.other_currency = cls.env["res.currency"].search(
             [("id", "not in", (cls.usd | cls.company_currency).ids)], limit=1
         )
@@ -42,7 +53,7 @@ class TestGiftThresholdCurrency(TransactionCase):
 
     @classmethod
     def _sponsorship(cls):
-        """An active sponsorship of the current company."""
+        """An active sponsorship of the office."""
         partner = cls.env["res.partner"].create(
             {
                 "name": "Threshold Sponsor",
@@ -61,7 +72,7 @@ class TestGiftThresholdCurrency(TransactionCase):
             }
         )
         group = cls.env["recurring.contract.group"].create(
-            {"partner_id": partner.id, "company_id": cls.env.company.id}
+            {"partner_id": partner.id, "company_id": cls.company.id}
         )
         # the hold of the child (a GMC exchange) is out of scope here
         with patch.object(
@@ -76,7 +87,7 @@ class TestGiftThresholdCurrency(TransactionCase):
                     "partner_id": partner.id,
                     "correspondent_id": partner.id,
                     "group_id": group.id,
-                    "company_id": cls.env.company.id,
+                    "company_id": cls.company.id,
                 }
             )
         sponsorship.activation_date = fields.Date.today()
@@ -117,7 +128,7 @@ class TestGiftThresholdCurrency(TransactionCase):
 
     def _in_usd(self, amount):
         return self.company_currency._convert(
-            amount, self.usd, self.env.company, fields.Date.today(), round=False
+            amount, self.usd, self.company, fields.Date.today(), round=False
         )
 
     def test_rule_in_the_currency_replaces_the_official_one(self):
@@ -163,8 +174,6 @@ class TestGiftThresholdCurrency(TransactionCase):
             self.env.flush_all()
 
     def test_gift_checked_against_the_rule_of_its_currency(self):
-        if self.company_currency == self.usd:
-            self.skipTest("The company currency is USD")
         self._local_rule(yearly_threshold=False, gift_frequency=0)
         self.assertFalse(self._check(199)[0])
         eligible, message = self._check(1201)
@@ -173,10 +182,8 @@ class TestGiftThresholdCurrency(TransactionCase):
         self.assertEqual(self._check(1200), (True, ""))
 
     def test_gift_checked_against_the_official_rule_converted(self):
-        if self.company_currency == self.usd:
-            self.skipTest("The company currency is USD")
         amount = self.usd._convert(
-            101, self.company_currency, self.env.company, fields.Date.today()
+            101, self.company_currency, self.company, fields.Date.today()
         )
         eligible, message = self._gift(amount).is_eligible()
         self.assertFalse(eligible)
@@ -197,7 +204,7 @@ class TestGiftThresholdCurrency(TransactionCase):
     def test_yearly_limit_allows_the_frequency(self):
         """Official rule: 2 gifts of (nearly) the maximum a year."""
         amount = self.usd._convert(
-            99, self.company_currency, self.env.company, fields.Date.today()
+            99, self.company_currency, self.company, fields.Date.today()
         )
         first = self._gift(amount)
         first.state = "Delivered"
