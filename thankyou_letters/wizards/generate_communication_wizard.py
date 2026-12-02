@@ -9,7 +9,8 @@
 ##############################################################################
 import logging
 
-from odoo import api, fields, models
+from odoo import _, api, fields, models
+from odoo.exceptions import UserError
 from odoo.tools.safe_eval import safe_eval
 
 _logger = logging.getLogger(__name__)
@@ -79,11 +80,15 @@ class GenerateCommunicationWizard(models.TransientModel):
     def generate_communications(self, async_mode=True):
         if self.res_model == "account.move":
             if not self.selected_move_line_ids:
-                # No invoices selected, do nothing or fallback
-                _logger.info("No invoices selected; skipping generation.")
-                return super().generate_communications(async_mode)
+                raise UserError(
+                    _(
+                        "No invoice line found: select customer invoices "
+                        "(not accounting entries)."
+                    )
+                )
 
             # Generate communications for each invoice
+            generated = False
             for move_line in self.selected_move_line_ids:
                 partner = move_line.partner_id or move_line.move_id.partner_id
                 if not partner:
@@ -92,6 +97,7 @@ class GenerateCommunicationWizard(models.TransientModel):
                         move_line.id,
                     )
                     continue
+                generated = True
                 vals = {
                     "partner_id": partner.id,
                     "object_ids": move_line.id,
@@ -114,6 +120,13 @@ class GenerateCommunicationWizard(models.TransientModel):
                 else:
                     self.create_communication(vals, options)
 
+            if not generated:
+                raise UserError(
+                    _(
+                        "The selected lines have no partner to send to: select "
+                        "customer invoices (not accounting entries)."
+                    )
+                )
             return True
         else:
             return super().generate_communications(async_mode)
