@@ -47,26 +47,31 @@ class GenerateCommunicationWizard(models.TransientModel):
                 invoices = self.env["account.move"].browse(invoice_ids)
                 res["res_model"] = "account.move"
                 # Pre-fill selected_move_line_ids with the chosen invoice IDs
-                res["selected_move_line_ids"] = [(6, 0, invoices.invoice_line_ids.ids)]
+                res["selected_move_line_ids"] = [
+                    (6, 0, self._get_product_lines(invoices).ids)
+                ]
         return res
+
+    @api.model
+    def _get_product_lines(self, moves):
+        """Only the invoice (product) lines carry the object of a communication,
+        not the receivable, tax or journal entry lines."""
+        return moves.invoice_line_ids.filtered(
+            lambda line: line.display_type == "product"
+        )
+
+    @api.model
+    def _get_line_partner(self, lines):
+        return lines.mapped(lambda line: line.partner_id or line.move_id.partner_id)
 
     @api.depends("selection_domain", "res_model")
     def _compute_partners(self):
         if self.res_model == "account.move":
             # For invoices, we need to compute partners from selected move lines
-            invoice_ids = self.env["account.move"].search_read(
-                safe_eval(self.selection_domain), ["partner_id", "line_ids"]
-            )
-            line_ids = map(lambda inv: inv["line_ids"], invoice_ids)
-            move_line_ids = [mvl for sublist in line_ids for mvl in sublist]
-            self.selected_move_line_ids = [(6, 0, move_line_ids)]
-            self.partner_ids = [
-                (
-                    6,
-                    0,
-                    [inv["partner_id"][0] for inv in invoice_ids if inv["partner_id"]],
-                )
-            ]
+            moves = self.env["account.move"].search(safe_eval(self.selection_domain))
+            lines = self._get_product_lines(moves)
+            self.selected_move_line_ids = [(6, 0, lines.ids)]
+            self.partner_ids = [(6, 0, self._get_line_partner(lines).ids)]
             return True
         else:
             return super()._compute_partners()
@@ -80,8 +85,15 @@ class GenerateCommunicationWizard(models.TransientModel):
 
             # Generate communications for each invoice
             for move_line in self.selected_move_line_ids:
+                partner = move_line.partner_id or move_line.move_id.partner_id
+                if not partner:
+                    _logger.warning(
+                        "Skipping communication for move line %s: no partner",
+                        move_line.id,
+                    )
+                    continue
                 vals = {
-                    "partner_id": move_line.partner_id.id,
+                    "partner_id": partner.id,
                     "object_ids": move_line.id,
                     "config_id": self.model_id.id,
                 }
