@@ -23,7 +23,7 @@ class TestThankYouLinePartner(AccountTestInvoicingCommon):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        cls.env["thankyou.config"].create(
+        cls.neutral_config = cls.env["thankyou.config"].create(
             {"min_donation_amount": 0, "send_mode": "auto_digital_only"}
         )
         cls.donation = cls.env["product.product"].create(
@@ -105,7 +105,7 @@ class TestThankYouLinePartner(AccountTestInvoicingCommon):
         )
         move, lines = self._donation_entry(self.env["res.partner"])
 
-        config = self.env["thankyou.config"].search([]).for_donation(lines)
+        config = (self.neutral_config | rule).for_donation(lines)
 
         self.assertEqual(config, rule)
 
@@ -125,3 +125,22 @@ class TestThankYouLinePartner(AccountTestInvoicingCommon):
             move.button_draft()
 
         self.assertFalse(comms.exists())
+
+    def test_reset_to_draft_cancels_linked_letter_of_any_config(self):
+        """The letter an entry points to is cancelled whatever the preference
+        field of its config (product with its own thank you config)."""
+        config = self.env.ref("thankyou_letters.config_thankyou_standard").copy(
+            {"send_mode_pref_field": False}
+        )
+        self.donation.partner_communication_config = config
+        move, lines = self._donation_entry(self.partner_a)
+        move.action_post()
+        comm = self.env["partner.communication.job"].browse(lines.generate_thank_you())
+        self.assertEqual(comm.config_id, config)
+        self.assertEqual(move.communication_id, comm)
+
+        Line = type(self.env["account.move.line"])
+        with patch.object(Line, "with_delay_sh", autospec=True):
+            move.button_draft()
+
+        self.assertFalse(comm.exists())

@@ -132,11 +132,17 @@ class AccountInvoice(models.Model):
         _compute_amount.
         """
         lines = self.line_ids
-        # One thank you per recipient, but the entry points to the last one
-        thank_you_letters = lines._get_unsent_communications().filtered(
+        # One thank you per recipient, but the entry points to the last one:
+        # the linked ones are always cancelled, whatever their config, the
+        # others only when they are thank you letters.
+        linked = self.communication_id.filtered(
+            lambda comm: comm.state not in ("done", "cancel")
+        )
+        others = lines._get_unsent_communications().filtered(
             lambda comm: comm.state != "cancel"
             and "thankyou_preference" in (comm.config_id.send_mode_pref_field or "")
         )
+        thank_you_letters = linked | others
         for comm in thank_you_letters:
             remaining_lines = (
                 (comm.get_objects() - lines)
