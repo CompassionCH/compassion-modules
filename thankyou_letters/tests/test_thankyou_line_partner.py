@@ -33,7 +33,7 @@ class TestThankYouLinePartner(AccountTestInvoicingCommon):
             {"name": "Contact of A", "parent_id": cls.partner_a.id, "type": "other"}
         )
 
-    def _donation_entry(self, line_partner):
+    def _donation_entry(self, *line_partners):
         income = self.company_data["default_account_revenue"]
         bank = self.company_data["default_journal_bank"].default_account_id
         move = self.env["account.move"].create(
@@ -46,9 +46,11 @@ class TestThankYouLinePartner(AccountTestInvoicingCommon):
                         {
                             "account_id": bank.id,
                             "partner_id": self.partner_a.id,
-                            "debit": 100,
+                            "debit": 100 * len(line_partners),
                         }
                     ),
+                ]
+                + [
                     Command.create(
                         {
                             "account_id": income.id,
@@ -56,7 +58,8 @@ class TestThankYouLinePartner(AccountTestInvoicingCommon):
                             "product_id": self.donation.id,
                             "credit": 100,
                         }
-                    ),
+                    )
+                    for line_partner in line_partners
                 ],
             }
         )
@@ -90,3 +93,35 @@ class TestThankYouLinePartner(AccountTestInvoicingCommon):
         self.assertEqual(self._generate(move), [lines])
         comm = self.env["partner.communication.job"].browse(lines.generate_thank_you())
         self.assertEqual(comm.partner_id, self.contact)
+
+    def test_language_rule_of_donor_applies_to_line_without_partner(self):
+        self.partner_a.lang = "en_US"
+        rule = self.env["thankyou.config"].create(
+            {
+                "min_donation_amount": 50,
+                "send_mode": "auto_digital_only",
+                "lang": "en_US",
+            }
+        )
+        move, lines = self._donation_entry(self.env["res.partner"])
+
+        config = self.env["thankyou.config"].search([]).for_donation(lines)
+
+        self.assertEqual(config, rule)
+
+    def test_reset_to_draft_cancels_the_thank_you_of_every_recipient(self):
+        """One thank you per recipient, the entry points to the last one."""
+        move, lines = self._donation_entry(self.partner_a, self.contact)
+        move.action_post()
+        comms = self.env["partner.communication.job"]
+        for line in lines:
+            comms |= self.env["partner.communication.job"].browse(
+                line.generate_thank_you()
+            )
+        self.assertEqual(len(comms), 2)
+
+        Line = type(self.env["account.move.line"])
+        with patch.object(Line, "with_delay_sh", autospec=True):
+            move.button_draft()
+
+        self.assertFalse(comms.exists())

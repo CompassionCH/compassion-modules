@@ -131,13 +131,15 @@ class AccountInvoice(models.Model):
         unlink of posted entries, action_draft of payments) and queued by
         _compute_amount.
         """
-        for move in self:
-            comm = move.communication_id
-            # Several entries of the same thank you: done with the first one
-            if not comm or comm.state in ("done", "cancel"):
-                continue
+        lines = self.line_ids
+        # One thank you per recipient, but the entry points to the last one
+        thank_you_letters = lines._get_unsent_communications().filtered(
+            lambda comm: comm.state != "cancel"
+            and "thankyou_preference" in (comm.config_id.send_mode_pref_field or "")
+        )
+        for comm in thank_you_letters:
             remaining_lines = (
-                (comm.get_objects() - self.line_ids)
+                (comm.get_objects() - lines)
                 .exists()
                 .filtered(lambda line: line.parent_state == "posted")
             )
