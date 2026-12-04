@@ -98,16 +98,30 @@ class AccountInvoice(models.Model):
             lambda p: p.thankyou_preference != "none"
         )
         for partner in partners.mapped("commercial_partner_id"):
+            # A donation line without partner (bank line booked without one)
+            # or with a contact of the donor is thanked to the move partner.
             move_lines = self.mapped("line_ids").filtered(
-                lambda line, p_partner=partner: line.partner_id == p_partner
+                lambda line, p_partner=partner: (
+                    line.partner_id or line.move_id.partner_id
+                ).commercial_partner_id
+                == p_partner
                 and line.product_id.requires_thankyou
             )
-            if move_lines:
-                move_lines.with_delay_sh(
+            # One job per contact: a thank you is written for a single partner
+            for line_partner in move_lines.mapped(
+                lambda line: line.partner_id or line.move_id.partner_id
+            ):
+                partner_lines = move_lines.filtered(
+                    lambda line, lp=line_partner: (
+                        line.partner_id or line.move_id.partner_id
+                    )
+                    == lp
+                )
+                partner_lines.with_delay_sh(
                     "generate_thank_you_job",
                     channel="root.thankyou_letters",
                     priority=50,
-                    identity_key=f"thank_you_for_lines_{move_lines.ids}",
+                    identity_key=f"thank_you_for_lines_{partner_lines.ids}",
                 )
 
     def cancel_thankyou_letter(self):
@@ -117,13 +131,21 @@ class AccountInvoice(models.Model):
         unlink of posted entries, action_draft of payments) and queued by
         _compute_amount.
         """
-        for move in self:
-            comm = move.communication_id
-            # Several entries of the same thank you: done with the first one
-            if not comm or comm.state in ("done", "cancel"):
-                continue
+        lines = self.line_ids
+        # One thank you per recipient, but the entry points to the last one:
+        # the linked ones are always cancelled, whatever their config, the
+        # others only when they are thank you letters.
+        linked = self.communication_id.filtered(
+            lambda comm: comm.state not in ("done", "cancel")
+        )
+        others = lines._get_unsent_communications().filtered(
+            lambda comm: comm.state != "cancel"
+            and "thankyou_preference" in (comm.config_id.send_mode_pref_field or "")
+        )
+        thank_you_letters = linked | others
+        for comm in thank_you_letters:
             remaining_lines = (
-                (comm.get_objects() - self.line_ids)
+                (comm.get_objects() - lines)
                 .exists()
                 .filtered(lambda line: line.parent_state == "posted")
             )
