@@ -98,16 +98,30 @@ class AccountInvoice(models.Model):
             lambda p: p.thankyou_preference != "none"
         )
         for partner in partners.mapped("commercial_partner_id"):
+            # A donation line without partner (bank line booked without one)
+            # or with a contact of the donor is thanked to the move partner.
             move_lines = self.mapped("line_ids").filtered(
-                lambda line, p_partner=partner: line.partner_id == p_partner
+                lambda line, p_partner=partner: (
+                    line.partner_id or line.move_id.partner_id
+                ).commercial_partner_id
+                == p_partner
                 and line.product_id.requires_thankyou
             )
-            if move_lines:
-                move_lines.with_delay_sh(
+            # One job per contact: a thank you is written for a single partner
+            for line_partner in move_lines.mapped(
+                lambda line: line.partner_id or line.move_id.partner_id
+            ):
+                partner_lines = move_lines.filtered(
+                    lambda line, lp=line_partner: (
+                        line.partner_id or line.move_id.partner_id
+                    )
+                    == lp
+                )
+                partner_lines.with_delay_sh(
                     "generate_thank_you_job",
                     channel="root.thankyou_letters",
                     priority=50,
-                    identity_key=f"thank_you_for_lines_{move_lines.ids}",
+                    identity_key=f"thank_you_for_lines_{partner_lines.ids}",
                 )
 
     def cancel_thankyou_letter(self):
