@@ -12,3 +12,4 @@ from . import test_sbc_compassion
 from . import test_letter_language_verdict
 from . import test_correspondence_template
 from . import test_compassion_moment
+from . import test_pdf_repair
