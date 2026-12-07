@@ -58,19 +58,47 @@ class AccountInvoiceLine(models.Model):
         ).generate_thank_you()
         return res
 
+    def _get_unsent_communications(self):
+        """Communications listing these lines and not sent yet: the thank you
+        their entries point to, and any other one holding them without that
+        pointer, whoever it is sent to (thank you merged at creation or
+        cancelled by a merge, thank you wizard, ambassador receipts).
+        """
+        jobs = self.mapped("move_id.communication_id")
+        jobs |= self.env["partner.communication.job"].search(
+            [
+                ("config_id.model_id.model", "=", self._name),
+                ("state", "in", ("pending", "call", "failure")),
+            ]
+        )
+        return jobs.filtered(
+            lambda job: job.state not in ("processing", "done")
+            and job.get_objects() & self
+        )
+
     def unlink(self):
         to_refresh = self.env["partner.communication.job"]
-        for thank_you_letter in self.mapped("move_id.communication_id").filtered(
-            lambda job: job.state not in ("processing", "done")
-        ):
-            other_lines = thank_you_letter.get_objects() - self
+        for thank_you_letter in self._get_unsent_communications():
+            other_lines = (thank_you_letter.get_objects() - self).exists()
             if not other_lines:
                 thank_you_letter.unlink()
             else:
+                # The deleted lines would make the next rendering fail
+                thank_you_letter.object_ids = other_lines.ids
                 to_refresh |= thank_you_letter
         res = super().unlink()
         to_refresh.refresh_text()
         return res
+
+    def generate_thank_you_job(self):
+        """Queued thank you. The lines can be deleted before the job runs,
+        e.g. when their bank statement line is reconciled again: the new
+        lines have their own job, so the deleted ones are skipped.
+        """
+        lines = self.exists()
+        if not lines:
+            return "Donation lines deleted since the job was queued"
+        return lines.generate_thank_you()
 
     def generate_thank_you(self):
         """Creates a thankyou letter communication.
@@ -83,21 +111,26 @@ class AccountInvoiceLine(models.Model):
 
         new_communication_config = self.env.context.get("default_communication_config")
         if not new_communication_config:
-            product_configs = new_invoice_lines.mapped(
-                "product_id.partner_communication_config"
-            )
+            # A specific thank you only when all the donations ask for it.
+            # Mixed donations (e.g. a MyCompassion basket in one invoice) get
+            # the standard one: a product without a config counts as standard.
+            standard_config = self.env.ref("thankyou_letters.config_thankyou_standard")
+            product_configs = self.env["partner.communication.config"]
+            for line in new_invoice_lines:
+                product_configs |= (
+                    line.product_id.partner_communication_config or standard_config
+                )
             if len(product_configs) == 1:
-                new_communication_config = product_configs[0]
+                new_communication_config = product_configs
             else:
-                _logger.warning(
-                    f"{len(product_configs)} product thank you config found, "
-                    f"falling back to the default"
+                _logger.info(
+                    "%s thank you configs for the donations, using the standard one",
+                    len(product_configs),
                 )
-                new_communication_config = self.env.ref(
-                    "thankyou_letters.config_thankyou_standard"
-                )
+                new_communication_config = standard_config
 
-        partner = self.mapped("partner_id")
+        # A donation line can have no partner (bank line): use the move one
+        partner = self.mapped(lambda line: line.partner_id or line.move_id.partner_id)
         partner.ensure_one()
 
         all_thanks_config_ids = (
@@ -124,7 +157,8 @@ class AccountInvoiceLine(models.Model):
 
         all_invoice_lines = new_invoice_lines
         if all_existing_comm:
-            all_invoice_lines |= all_existing_comm.get_objects()
+            # A pending thank you can still list a deleted line
+            all_invoice_lines |= all_existing_comm.get_objects().exists()
 
         thankyou_config = (
             self.env["thankyou.config"].search([]).for_donation(all_invoice_lines)
@@ -146,7 +180,12 @@ class AccountInvoiceLine(models.Model):
             )
 
             if existing_comm:
-                invoice_lines |= existing_comm.get_objects()
+                invoice_lines |= existing_comm.get_objects().exists()
+            if not invoice_lines:
+                # Pending thank you of another config whose lines were all
+                # deleted: nothing left to thank for.
+                existing_comm.cancel()
+                continue
             if len(existing_comm) > 1:
                 existing_comm[1:].cancel()
                 existing_comm = existing_comm[:1]
