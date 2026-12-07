@@ -9,7 +9,7 @@
 ##############################################################################
 import math
 
-from odoo import _, fields, models
+from odoo import _, api, fields, models
 
 
 class GiftThresholdSettings(models.Model):
@@ -23,16 +23,50 @@ class GiftThresholdSettings(models.Model):
     max_amount = fields.Float()
     gift_frequency = fields.Integer()
     yearly_threshold = fields.Boolean()
-    currency_id = fields.Many2one("res.currency", "Currency", readonly=False)
+    currency_id = fields.Many2one(
+        "res.currency",
+        "Currency",
+        required=True,
+        default=lambda self: self.env.ref("base.USD"),
+        help="The rule in USD holds the official limits. A rule in another "
+        "currency replaces it for the companies and gifts in that currency.",
+    )
     product_id = fields.Many2one("product.product", "Product", required=False)
 
     _sql_constraints = [
         (
             "unique_gift_threshold",
-            "unique(gift_type_id)",
-            "You already have a threshold rule for this gift",
+            "unique(gift_type_id, currency_id)",
+            "You already have a threshold rule for this gift in this currency",
         )
     ]
+
+    @api.model
+    def _get_rule(self, gift_type, currency):
+        """The rule of the gift type in the currency, else its official rule
+        (in USD), else its first one. Its amounts are in its own currency."""
+        rules = self.search([("gift_type_id", "=", gift_type.id)])
+        return self._pick(rules, currency)
+
+    @api.model
+    def _get_rules(self, currency):
+        """One rule per gift type, as _get_rule picks it."""
+        rules = self.search([], order="id")
+        result = self.browse()
+        for gift_type in rules.gift_type_id:
+            result |= self._pick(
+                rules.filtered(lambda r, t=gift_type: r.gift_type_id == t), currency
+            )
+        return result
+
+    @api.model
+    def _pick(self, rules, currency):
+        usd = self.env.ref("base.USD")
+        return (
+            rules.filtered(lambda r: r.currency_id == currency)[:1]
+            or rules.filtered(lambda r: r.currency_id == usd)[:1]
+            or rules.sorted("id")[:1]
+        )
 
     @staticmethod
     def _get_selection_label(selection_values, key):

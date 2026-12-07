@@ -30,9 +30,11 @@ SPONSORSHIP_TYPE_LIST = ["S", "SC", "SWP"]
 class SponsorshipContract(models.Model):
     _inherit = ["recurring.contract", "compassion.mapped.model"]
     _name = "recurring.contract"
+    # Search contracts by what their name shows (sponsor ref - child code)
+    _rec_names_search = ["reference", "partner_id.ref", "child_id.local_id"]
 
     ##########################################################################
-    #                                 FIELDS                                 #
+    #                                 FIELDS                                #
     ##########################################################################
     correspondent_id = fields.Many2one(
         "res.partner",
@@ -538,10 +540,13 @@ class SponsorshipContract(models.Model):
     @api.depends("correspondent_id")
     def _compute_is_first_sponsorship(self):
         for sponsorship in self:
+            # Sponsorships started on the same day are new together: a sponsor
+            # taking several sponsorships at once has all of them as first.
+            start = (sponsorship.start_date or sponsorship.create_date).date()
             old_sponsorships = sponsorship.correspondent_id.sponsorship_ids.filtered(
-                lambda c, sponsorship=sponsorship: c.state != "cancelled"
+                lambda c, start=start: c.state != "cancelled"
                 and c.start_date
-                and c.start_date < (sponsorship.start_date or sponsorship.create_date)
+                and c.start_date.date() < start
             )
             sponsorship.is_first_sponsorship = not old_sponsorships
 
@@ -1045,11 +1050,9 @@ class SponsorshipContract(models.Model):
                     vals.get("correspondent_id") or contract.correspondent_id.id
                 )
 
-    def _generate_gifts(self, invoicer, gift_type):
+    def _generate_gifts(self, gift_type):
         """Creates the annual gifts for sponsorships that
         have set the option for automatic birthday or Christmas gifts creation.
-        :param invoicer: record of the recurring.invoicer that will create the
-        invoices
         :param gift_type: sponsorship.gift.type record
         """
         logger.debug(f"Automatic {gift_type.name} Generation Started.")
@@ -1162,22 +1165,18 @@ class SponsorshipContract(models.Model):
             total = str(len(contracts))
             logger.debug(f"Found {total} {gift_type.name} to generate.")
             base_description = f"Automatic {gift_type.name}"
-            gift_wizard = (
-                self.env["generate.gift.wizard"]
-                .with_context(invoicer=invoicer)
-                .create(
-                    {
-                        "product_id": product_id,
-                        "amount": 0.0,
-                        "contract_ids": [(6, 0, contracts.ids)],
-                    }
-                )
+            gift_wizard = self.env["generate.gift.wizard"].create(
+                {
+                    "product_id": product_id,
+                    "amount": 0.0,
+                    "contract_ids": [(6, 0, contracts.ids)],
+                }
             )
 
             # Generate invoices
             count = 1
             for contract in contracts:
-                logger.debug(f"{gift_type} Gift Generation: {count}/{total} ")
+                logger.debug(f"{gift_type.name} Gift Generation: {count}/{total} ")
                 description = base_description
                 if gift_type == self.env.ref(
                     "sponsorship_compassion.gift_type_birthday"
@@ -1192,12 +1191,10 @@ class SponsorshipContract(models.Model):
                         "description": description,
                     }
                 )
-                gift_wizard.with_context(invoicer=invoicer).generate_invoice(
-                    due_date=due_dates[contract]
-                )
+                gift_wizard.generate_invoice(due_date=due_dates[contract])
                 count += 1
 
-        logger.debug(f"Automatic {gift_type} Generation Finished !!")
+        logger.debug(f"Automatic {gift_type.name} Generation Finished !!")
         return True
 
     def invoice_paid(self, invoice):

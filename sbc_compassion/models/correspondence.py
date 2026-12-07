@@ -15,10 +15,10 @@ import shutil
 import subprocess
 import uuid
 from collections import defaultdict
+from io import BytesIO
 
 from dateutil.relativedelta import relativedelta
 from psycopg2 import OperationalError
-from PyPDF2 import PdfFileReader
 
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError
@@ -27,12 +27,15 @@ from odoo.tools.image import image_process
 from odoo.tools.pdf import to_pdf_stream
 
 from ..tools.onramp_connector import SBCConnector
+from ..tools.pdf_repair import read_pdf
 from .correspondence_page import BOX_SEPARATOR, PAGE_SEPARATOR
 
 _logger = logging.getLogger(__name__)
 
-# Template sent by GMC for the Compassion Moment B2S letters
-COMPASSION_MOMENT_TEMPLATE = "MX-C-1S10"
+# Part of the GMC template name of the Compassion Moment B2S letters. GMC puts
+# the country before and a version after, in two families: e.g. "UG-C-1S10-2"
+# and "TG-G-1S10-1". Every 1S10 letter is a Compassion Moment (T3477).
+COMPASSION_MOMENT_TEMPLATE = "-1S10-"
 
 ROWS_PER_ATTACHMENT_PAGE = 2
 
@@ -144,7 +147,7 @@ class Correspondence(models.Model):
         ],
         compute="_compute_states",
     )
-    state = fields.Selection("get_states", default="Draft", tracking=True)
+    state = fields.Selection("get_states", default="Draft", tracking=True, index=True)
     on_hold = fields.Boolean(
         readonly=True,
         help="Letter is in the 'Exception' state only because it was deliberately "
@@ -155,7 +158,22 @@ class Correspondence(models.Model):
 
     # 2. Attachments and scans
     ##########################
-    sponsor_letter_scan = fields.Binary()
+    sponsor_letter_scan = fields.Binary(
+        string="Final letter PDF",
+        help="Final PDF of the letter. It is sent as it is, nothing is "
+        "overlaid on it, and the Source PDF is ignored.",
+    )
+    overlay_source_pdf = fields.Binary(
+        string="Source PDF",
+        help="Original PDF of a letter that was loaded manually. It is never "
+        "modified: the translation is composed on top of it when the letter "
+        "is printed, so it can be edited and composed again. It is only used "
+        "while there is no final letter PDF, which is used as it is.",
+    )
+    overlay_source_file_name = fields.Char(compute="_compute_overlay_source_file_name")
+    overlay_source_nbr_pages = fields.Integer(
+        compute="_compute_overlay_source_nbr_pages", store=True
+    )
     file_name = fields.Char(compute="_compute_file_name", store=True)
     letter_format = fields.Selection(
         [("pdf", "pdf"), ("zip", "zip")],
@@ -209,8 +227,8 @@ class Correspondence(models.Model):
     )
     template_id = fields.Many2one("correspondence.template", "Template")
     is_compassion_moment = fields.Boolean(
-        help="The B2S letter comes from GMC with the Compassion Moment template "
-        f"{COMPASSION_MOMENT_TEMPLATE}",
+        help="The B2S letter comes from GMC with a Compassion Moment template "
+        f"(its name contains {COMPASSION_MOMENT_TEMPLATE}, e.g. UG-C-1S10-2)",
     )
 
     # 4. Additional information
@@ -442,6 +460,30 @@ class Correspondence(models.Model):
             .mapped(source_text)
         )
         return ("\n" + PAGE_SEPARATOR + "\n").join(txt)
+
+    @api.depends("file_name")
+    def _compute_overlay_source_file_name(self):
+        for letter in self:
+            name = (letter.file_name or letter.name or "letter").rsplit(".", 1)[0]
+            letter.overlay_source_file_name = f"{name} - Source.pdf"
+
+    @api.depends("overlay_source_pdf")
+    def _compute_overlay_source_nbr_pages(self):
+        for letter in self:
+            nbr_pages = 0
+            if letter.overlay_source_pdf:
+                try:
+                    pdf_data = base64.b64decode(
+                        letter.with_context(bin_size=False).overlay_source_pdf
+                    )
+                    nbr_pages = read_pdf(BytesIO(pdf_data)).numPages
+                except Exception:
+                    _logger.warning(
+                        "Could not read the source PDF of letter %s",
+                        letter.id,
+                        exc_info=True,
+                    )
+            letter.overlay_source_nbr_pages = nbr_pages
 
     @api.depends("sponsor_letter_scan")
     def _compute_letter_format(self):
@@ -695,6 +737,7 @@ class Correspondence(models.Model):
                 )
 
         letters = super().create(vals_list)
+        letters._create_overlay_source_pages()
         # T1676 : Each page should contain at least one textbox (paragraph)
         letters.create_text_boxes()
         # The report overlays the original text on the template pages, so the
@@ -713,7 +756,7 @@ class Correspondence(models.Model):
             )
             if attachment:
                 # Set the correct number of pages
-                image_pdf = PdfFileReader(to_pdf_stream(attachment))
+                image_pdf = read_pdf(to_pdf_stream(attachment))
                 if letter.nbr_pages < image_pdf.numPages:
                     for _i in range(letter.nbr_pages, image_pdf.numPages):
                         letter.page_ids.create({"correspondence_id": letter.id})
@@ -750,6 +793,8 @@ class Correspondence(models.Model):
             )
 
         super().write(vals)
+        if vals.get("overlay_source_pdf"):
+            self._create_overlay_source_pages()
         if "translation_language_id" in vals or "page_ids" in vals:
             if not self.mapped("page_ids.paragraph_ids"):
                 self.create_text_boxes()
@@ -874,6 +919,17 @@ class Correspondence(models.Model):
             else:
                 if "id" in vals:
                     del vals["id"]
+                if not vals.get("sponsorship_id"):
+                    # Also happens when the sponsorship belongs to a company
+                    # the GMC user is not allowed to access.
+                    raise UserError(
+                        _(
+                            "No sponsorship found for supporter %(supporter)s "
+                            "and beneficiary %(child)s.",
+                            supporter=commkit.get("Supporter", {}).get("GlobalId"),
+                            child=commkit.get("Beneficiary", {}).get("GlobalId"),
+                        )
+                    )
                 letter = self.create(vals)
 
             if is_published:
@@ -948,8 +1004,14 @@ class Correspondence(models.Model):
 
     def _prints_translation_on_pages(self):
         """The stored PDF of GMC doesn't hold the translation we print on the
-        page images. Without all the images, keep the stored PDF."""
+        page images. Without all the images, keep the stored PDF.
+        A source PDF is composed with the translation, unless a final PDF is
+        stored."""
         self.ensure_one()
+        if self.overlay_source_pdf:
+            # The source PDF is meant to get the translation printed on it,
+            # until a final PDF is set: it is then kept as it is.
+            return not self.sponsor_letter_scan
         pages = self.page_ids.filtered("final_page_url")
         return bool(
             self.report_needs_final_text
@@ -1049,11 +1111,15 @@ class Correspondence(models.Model):
 
     @api.model
     def json_to_data(self, json, mapping_name=None):
-        template_name = json.pop("Template", "CH-A-6S11-1")
+        # GMC can send the key empty: fall back to our template like a missing key
+        template_name = json.pop("Template", None) or "CH-A-6S11-1"
         odoo_data = super().json_to_data(json, mapping_name)
-        odoo_data["is_compassion_moment"] = template_name == COMPASSION_MOMENT_TEMPLATE
+        odoo_data["is_compassion_moment"] = COMPASSION_MOMENT_TEMPLATE in template_name
 
-        if not template_name.startswith("CH"):
+        if "-1S10-" in template_name:
+            # Stationery without translation area on page 2
+            odoo_data["template_id"] = self.env.ref("sbc_compassion.b2s_l1_s10").id
+        elif not template_name.startswith("CH"):
             template = self.env["correspondence.template"].search(
                 [("name", "like", "L" + template_name[5]), ("name", "like", "B2S")],
                 limit=1,
@@ -1364,6 +1430,8 @@ class Correspondence(models.Model):
                     ("kit_identifier", "=", False),
                     ("state", "=", "Exception"),
                     ("on_hold", "=", True),
+                    # Released with the project reactivation instead
+                    ("child_id.project_id.hold_s2b_letters", "!=", True),
                 ]
             )
             correspondences.reactivate_letters(_("Christmas period started"))
@@ -1531,6 +1599,12 @@ class Correspondence(models.Model):
                     letter.cloudinary_final_letter_url = cloudinary_final
                     letter.sponsor_letter_scan = False
 
+    def _create_overlay_source_pages(self):
+        """Each page of the source PDF needs a letter page to compose on."""
+        for letter in self.filtered("overlay_source_pdf"):
+            for _i in range(len(letter.page_ids), letter.overlay_source_nbr_pages):
+                letter.page_ids.create({"correspondence_id": letter.id})
+
     def _create_missing_pages(self, number_pages=0):
         self.ensure_one()
         if self.page_ids:
@@ -1543,7 +1617,7 @@ class Correspondence(models.Model):
                     ("res_id", "=", self.id),
                 ]
             )
-            image_pdf = PdfFileReader(to_pdf_stream(attachment))
+            image_pdf = read_pdf(to_pdf_stream(attachment))
             number_pages = image_pdf.numPages
         for _i in range(number_pages):
             self.page_ids.create({"correspondence_id": self.id})

@@ -29,7 +29,7 @@
 # pylint: disable=C8101
 {
     "name": "Compassion Partner Communications",
-    "version": "18.0.1.0.6",
+    "version": "18.0.1.0.7",
     "category": "Other",
     "author": "Compassion CH",
     "development_status": "Production/Stable",
@@ -51,6 +51,7 @@
         "data/communication_config.xml",
         "data/utm_data.xml",
         "data/ir_cron_data.xml",
+        "data/report_print_delay.xml",
         "views/communication_job_view.xml",
         "views/disaster_alert_view.xml",
         "views/partner_compassion_view.xml",

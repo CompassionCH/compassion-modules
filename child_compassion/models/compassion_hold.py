@@ -321,9 +321,12 @@ class CompassionHold(models.Model):
         if child_global_id:
             child = self.env["compassion.child"].create({"global_id": child_global_id})
             hold = self.env["compassion.hold"].create(self.json_to_data(hold_data))
-            hold.write(
+            # no_upsert: GMC already knows this hold, don't send it back
+            hold.with_context(no_upsert=True).write(
                 {
                     "state": "active",
+                    # GMC sends the owner by name, which can match a portal user
+                    "primary_owner": hold.reservation_id.primary_owner.id,
                     "ambassador": hold.reservation_id.ambassador.id,
                     "channel": hold.reservation_id.channel,
                 }
