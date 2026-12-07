@@ -627,11 +627,13 @@ class CommunicationJob(models.Model):
             # The attachments depend on the send mode: regenerate them
             vals["attachments_object_ids"] = False
 
-        # Only used by the form (see _onchange_user_id_signature)
-        vals.pop("signature_user_id", None)
+        # Sent by the form: the onchange already put the signature of this
+        # user in the text (see _onchange_user_id_signature)
+        form_signature_user_id = vals.pop("signature_user_id", None)
         # The text holds the signature of the sender: follow a sender change
+        # made outside the form (code, imports, automations)
         new_bodies = {}
-        if vals.get("user_id"):
+        if vals.get("user_id") and vals["user_id"] != form_signature_user_id:
             new_user = self.env["res.users"].browse(vals["user_id"])
             for job in self.filtered(lambda j: j.user_id != new_user):
                 body = vals.get("body_html", job.body_html)

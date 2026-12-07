@@ -1,4 +1,5 @@
 import re
+from unittest.mock import patch
 
 from odoo.tests import Form
 from odoo.tests.common import TransactionCase, tagged
@@ -99,6 +100,17 @@ class TestSenderSignature(TransactionCase):
             form.user_id = self.user_c
             self.assertIn(self.user_c.name, form.body_html)
             self.assertNotIn(self.user_b.name, form.body_html)
+            body_in_form = form.body_html
+            # The onchange did the replacement: saving does not do it again
+            with patch.object(
+                type(job),
+                "_replace_sender_signature",
+                autospec=True,
+                side_effect=lambda job, body, old_user, new_user: body,
+            ) as replace_signature:
+                form.save()
+            replace_signature.assert_not_called()
+        self.assertEqual(job.body_html, body_in_form)
         self.assertEqual(job.user_id, self.user_c)
         self.assertIn(self.user_c.name, job.body_html)
         self.assertNotIn(self.user_a.name, job.body_html)
