@@ -32,6 +32,7 @@ class GenerateCommunicationWizard(models.TransientModel):
             ("partner_id", "Payer"),
             ("send_gifts_to", "Gift payer"),
             ("correspondent_id", "Correspondent"),
+            ("both", "Payer and correspondent"),
         ],
         "Send to",
         default="correspondent_id",
@@ -39,6 +40,28 @@ class GenerateCommunicationWizard(models.TransientModel):
     )
     # Remove domain filter and handle it in the view
     model_id = fields.Many2one(domain=[], readonly=False, required=True)
+
+    def _get_sponsorship_partners(self, sponsorship):
+        """Partners that must receive a communication for the given sponsorship,
+        according to the "Send to" choice."""
+        self.ensure_one()
+        if self.partner_source == "both":
+            return sponsorship.partner_id | sponsorship.correspondent_id
+        if self.partner_source == "send_gifts_to":
+            return sponsorship.mapped(sponsorship.send_gifts_to)
+        return sponsorship[self.partner_source]
+
+    def _get_partner_sponsorships(self):
+        """Group the selected sponsorships by recipient partner.
+        :return: dict {partner: sponsorships}, one entry per partner
+        """
+        self.ensure_one()
+        partner_sponsorships = {}
+        for sponsorship in self.sponsorship_ids:
+            for partner in self._get_sponsorship_partners(sponsorship):
+                partner_sponsorships.setdefault(partner, self.env["recurring.contract"])
+                partner_sponsorships[partner] |= sponsorship
+        return partner_sponsorships
 
     def _compute_progress(self):
         # Filter wizards related to "recurring.contract"
@@ -49,16 +72,8 @@ class GenerateCommunicationWizard(models.TransientModel):
             if wizard.scheduled_date:
                 wizard.progress = 100
             else:
-                # Retrieve partners based on the specified partner source
-                if wizard.partner_source == "send_gifts_to":
-                    partners = wizard.sponsorship_ids.mapped(lambda s: s.send_gifts_to)
-                else:
-                    partners = wizard.sponsorship_ids.mapped(
-                        lambda s, _w=wizard: getattr(s, _w.partner_source)
-                    )
-
-                # Calculate progress as a percentage of communications sent to partners
-                num_partners = len(partners)
+                # One communication is generated per partner
+                num_partners = len(wizard._get_partner_sponsorships())
                 wizard.progress = (
                     float(len(wizard.communication_ids)) / (num_partners or 1) * 100
                 )
@@ -73,27 +88,19 @@ class GenerateCommunicationWizard(models.TransientModel):
     ##########################################################################
     #                             VIEW CALLBACKS                             #
     ##########################################################################
-    @api.depends("selection_domain", "res_model")
+    @api.depends("selection_domain", "res_model", "partner_source")
     def _compute_partners(self):
-        if self.res_model == "recurring.contract":
-            if self.partner_source == "send_gifts_to":
-                # We assume the payer and the correspondent speak same lang
-                partner_source = "correspondent_id"
+        for wizard in self:
+            if wizard.res_model == "recurring.contract":
+                if wizard.selection_domain:
+                    wizard.sponsorship_ids = self.env["recurring.contract"].search(
+                        safe_eval(wizard.selection_domain)
+                    )
+                    wizard.partner_ids = self.env["res.partner"].concat(
+                        *wizard._get_partner_sponsorships()
+                    )
             else:
-                partner_source = self.partner_source
-            if self.selection_domain:
-                self.sponsorship_ids = self.env["recurring.contract"].search(
-                    safe_eval(self.selection_domain)
-                )
-                if self.partner_source == "send_gifts_to":
-                    partners = self.env["res.partner"]
-                    for sponsorship in self.sponsorship_ids:
-                        partners += sponsorship.mapped(sponsorship.send_gifts_to)
-                else:
-                    partners = self.sponsorship_ids.mapped(partner_source)
-                self.partner_ids = partners
-        else:
-            super()._compute_partners()
+                super(GenerateCommunicationWizard, wizard)._compute_partners()
         return
 
     @api.depends("selection_domain", "res_model")
@@ -108,14 +115,11 @@ class GenerateCommunicationWizard(models.TransientModel):
     def generate_communications(self, async_mode=True):
         """Create the communication records"""
         if self.res_model == "recurring.contract":
-            for sponsorship in self.sponsorship_ids:
-                if self.partner_source == "send_gifts_to":
-                    partner = sponsorship.mapped(sponsorship.send_gifts_to)
-                else:
-                    partner = sponsorship.mapped(self.partner_source)
+            # One communication per partner, grouping all his sponsorships
+            for partner, sponsorships in self._get_partner_sponsorships().items():
                 vals = {
                     "partner_id": partner.id,
-                    "object_ids": sponsorship.id,
+                    "object_ids": sponsorships.ids,
                     "config_id": self.model_id.id,
                 }
                 if self.send_mode:
@@ -134,9 +138,10 @@ class GenerateCommunicationWizard(models.TransientModel):
                         eta=self.scheduled_date,
                         channel="root.partner_communication",
                         priority=50,
-                        identity_key=self._name
-                        + ".create_comm.sponsorship."
-                        + str(sponsorship.id),
+                        identity_key=(
+                            f"{self._name}.create_comm.sponsorship_partner."
+                            f"{self.model_id.id}.{partner.id}"
+                        ),
                     )
                 else:
                     self.create_communication(vals, options)

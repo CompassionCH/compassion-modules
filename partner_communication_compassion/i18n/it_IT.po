@@ -3445,6 +3445,11 @@ msgid "Payer"
 msgstr "Pagatore"
 
 #. module: partner_communication_compassion
+#: model:ir.model.fields.selection,name:partner_communication_compassion.selection__partner_communication_generate_wizard__partner_source__both
+msgid "Payer and correspondent"
+msgstr "Pagatore e corrispondente"
+
+#. module: partner_communication_compassion
 #: model:ir.model.fields,field_description:partner_communication_compassion.field_res_partner__photo_delivery_preference
 #: model:ir.model.fields,field_description:partner_communication_compassion.field_res_users__photo_delivery_preference
 msgid "Photo Delivery Preference"
