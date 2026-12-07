@@ -4,6 +4,8 @@ from unittest.mock import patch
 from odoo.tests import Form
 from odoo.tests.common import TransactionCase, tagged
 
+from ..models.communication_job import replace_signature
+
 
 @tagged("post_install", "-at_install")
 class TestSenderSignature(TransactionCase):
@@ -116,3 +118,29 @@ class TestSenderSignature(TransactionCase):
         self.assertNotIn(self.user_a.name, job.body_html)
         self.assertNotIn(self.user_b.name, job.body_html)
         self.assertIn("Text written for the sponsor.", job.body_html)
+
+    def test_sender_and_template_changed_together(self):
+        """A new template regenerates the text: it is not replaced by the old
+        text with the new signature."""
+        job = self._new_job()
+        other_config = self.config.copy()
+        job.write({"user_id": self.user_b.id, "config_id": other_config.id})
+        self.assertNotIn("Text written for the sponsor.", job.body_html)
+        self.assertIn(self._signature(self.user_b), job.body_html)
+        self.assertNotIn(self._signature(self.user_a), job.body_html)
+
+    def test_signature_of_several_paragraphs_edited_in_editor(self):
+        old = "<p>Alice</p><p>Compassion</p>"
+        new = "<p>Bruno</p><p>Compassion</p>"
+        # Rewritten by the editor: no exact match, found by its texts
+        body = (
+            "<p>Hello</p><p>Text written for the sponsor.</p>"
+            '<p style="margin: 0px;">Alice</p>\n<p style="margin: 0px;">Compassion</p>'
+        )
+        self.assertEqual(
+            replace_signature(body, old, new),
+            "<p>Hello</p><p>Text written for the sponsor.</p>" + new,
+        )
+        # The paragraphs must follow each other to be the signature
+        body = "<p>Alice</p><p>Text written for the sponsor.</p><p>Compassion</p>"
+        self.assertEqual(replace_signature(body, old, new), body)

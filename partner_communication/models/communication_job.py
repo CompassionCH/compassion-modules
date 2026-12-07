@@ -126,6 +126,82 @@ def strip_tags(html):
 _JOB_CHANNEL = "root.partner_communication"
 
 
+def _normalize_space(text):
+    return " ".join(text.split())
+
+
+def _sibling_run(element, nodes, texts):
+    """Return element and its next siblings if they have the tags and texts
+    of nodes, with only blanks between them, else None."""
+    run = [element]
+    while len(run) < len(nodes):
+        if (run[-1].tail or "").strip():
+            return None
+        nxt = run[-1].getnext()
+        if nxt is None:
+            return None
+        run.append(nxt)
+    for el, node, text in zip(run, nodes, texts, strict=True):
+        if el.tag != node.tag or _normalize_space(el.text_content()) != text:
+            return None
+    return run
+
+
+def replace_signature(body, old_sig, new_sig):
+    """Return body with the signature old_sig replaced by new_sig, or body
+    unchanged if old_sig is not found in it (see _replace_sender_signature).
+    """
+    if not body or not old_sig.strip() or old_sig == new_sig:
+        return body
+    # Markup.replace() would escape the signatures: work on plain text
+    body = str(body)
+    if old_sig in body:
+        return body.replace(old_sig, new_sig)
+    # The text editor rewrites the HTML when the text is edited: find the
+    # signature by its text instead.
+    try:
+        root = html.fragment_fromstring(body, create_parent="div")
+        old_nodes = html.fragments_fromstring(old_sig)
+        new_nodes = html.fragments_fromstring(new_sig) if new_sig.strip() else []
+    except (etree.ParserError, ValueError):
+        return body
+    if any(isinstance(node, str) for node in old_nodes):
+        return body
+    old_texts = [_normalize_space(node.text_content()) for node in old_nodes]
+    if not any(old_texts):
+        return body
+    # The signature can be several elements (e.g. paragraphs): find the
+    # same run of consecutive elements, with the same tags and texts.
+    run = next(
+        (
+            found
+            for el in root.iterdescendants(old_nodes[0].tag)
+            if (found := _sibling_run(el, old_nodes, old_texts))
+        ),
+        None,
+    )
+    if run is None:
+        return body
+    parent = run[0].getparent()
+    for el in run[:-1]:
+        # Only blanks between the elements of the signature
+        parent.remove(el)
+    last = run[-1]
+    if not new_nodes:
+        # New sender without signature: keep the text that follows it
+        last.drop_tree()
+    else:
+        if any(isinstance(node, str) for node in new_nodes):
+            new_nodes = [html.fragment_fromstring(new_sig, create_parent="div")]
+        new_nodes[-1].tail = last.tail
+        index = parent.index(last)
+        parent.remove(last)
+        for offset, node in enumerate(new_nodes):
+            parent.insert(index + offset, node)
+    # Remove the <div> added around the text by the parser
+    return html.tostring(root, encoding="unicode")[len("<div>") : -len("</div>")]
+
+
 class CommunicationJob(models.Model):
     """Communication Jobs are task that will either generate and send
     an e-mail or print a document when executed.
@@ -633,7 +709,12 @@ class CommunicationJob(models.Model):
         # The text holds the signature of the sender: follow a sender change
         # made outside the form (code, imports, automations)
         new_bodies = {}
-        if vals.get("user_id") and vals["user_id"] != form_signature_user_id:
+        # A new template or new records regenerate the text, with the new sender
+        if (
+            vals.get("user_id")
+            and vals["user_id"] != form_signature_user_id
+            and not {"config_id", "object_ids"} & vals.keys()
+        ):
             new_user = self.env["res.users"].browse(vals["user_id"])
             for job in self.filtered(lambda j: j.user_id != new_user):
                 body = vals.get("body_html", job.body_html)
@@ -820,47 +901,7 @@ class CommunicationJob(models.Model):
         lang = self.partner_id.lang
         old_sig = str(old_user.with_context(lang=lang).signature or "")
         new_sig = str(new_user.with_context(lang=lang).signature or "")
-        if not body or not old_sig.strip() or old_sig == new_sig:
-            return body
-        # Markup.replace() would escape the signatures: work on plain text
-        body = str(body)
-        if old_sig in body:
-            return body.replace(old_sig, new_sig)
-        # The text editor rewrites the HTML when the text is edited: find the
-        # signature by its text instead.
-        try:
-            root = html.fragment_fromstring(body, create_parent="div")
-            old_nodes = html.fragments_fromstring(old_sig)
-            new_nodes = html.fragments_fromstring(new_sig) if new_sig.strip() else []
-        except (etree.ParserError, ValueError):
-            return body
-        if len(old_nodes) != 1 or isinstance(old_nodes[0], str):
-            return body
-        old_text = " ".join(old_nodes[0].text_content().split())
-        if not old_text:
-            return body
-        match = next(
-            (
-                el
-                for el in root.iter(old_nodes[0].tag)
-                if " ".join(el.text_content().split()) == old_text
-            ),
-            None,
-        )
-        if match is None:
-            return body
-        if not new_nodes:
-            # New sender without signature: keep the text that follows it
-            match.drop_tree()
-        else:
-            if len(new_nodes) == 1 and not isinstance(new_nodes[0], str):
-                new_el = new_nodes[0]
-            else:
-                new_el = html.fragment_fromstring(new_sig, create_parent="div")
-            new_el.tail = match.tail
-            match.getparent().replace(match, new_el)
-        # Remove the <div> added around the text by the parser
-        return html.tostring(root, encoding="unicode")[len("<div>") : -len("</div>")]
+        return replace_signature(body, old_sig, new_sig)
 
     def refresh_text(self):
         """Regenerate the text. The attachments are only regenerated if the
