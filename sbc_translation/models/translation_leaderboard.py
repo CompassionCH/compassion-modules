@@ -473,6 +473,17 @@ class TranslationLeaderboard(models.Model):
             limit=1,
         )
 
+    def _get_translated_name(self):
+        """Name sent to the Translation Platform, in the language of the
+        request. The stored name is not translatable: for a campaign it holds
+        the badge name in the language of whoever triggered the compute, so
+        read the (translatable) badge name instead.
+        """
+        self.ensure_one()
+        if self.leaderboard_type == "campaign" and self.campaign_id:
+            return self.campaign_id.name
+        return self.name
+
     @api.model
     def get_available_leaderboards(self):
         """Translation Platform API: tabs to display (campaign, week, month)."""
@@ -485,7 +496,7 @@ class TranslationLeaderboard(models.Model):
                 "id": board.id,
                 "type": board.leaderboard_type,
                 "nameKey": board.name_key,
-                "name": board.name,
+                "name": board._get_translated_name(),
                 "isDefault": board == default,
             }
             for board in boards
@@ -543,7 +554,7 @@ class TranslationLeaderboard(models.Model):
             "id": board.id,
             "type": board.leaderboard_type,
             "nameKey": board.name_key,
-            "name": board.name,
+            "name": board._get_translated_name(),
             "state": board.state,
             "startAt": fields.Datetime.to_string(board.start_at),
             "endAt": fields.Datetime.to_string(board.end_at),
@@ -594,7 +605,7 @@ class TranslationLeaderboard(models.Model):
                 "id": board.id,
                 "type": board.leaderboard_type,
                 "nameKey": board.name_key,
-                "name": board.name,
+                "name": board._get_translated_name(),
                 "state": board.state,
                 "rank": row["rank"] if row else False,
                 "score": row["score"] if row else 0,
