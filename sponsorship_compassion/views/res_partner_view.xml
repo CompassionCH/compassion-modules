@@ -66,6 +66,15 @@
           string="Sponsorship impact"
           groups="child_compassion.group_sponsorship"
         />
+                <button
+          class="oe_stat_button"
+          string="Forget me"
+          groups="sponsorship_compassion.forget_me_group"
+          confirm="This will erase all data of the partner and will anonymize its name. This is not reversible. Do you confirm you want to do that?"
+          type="object"
+          name="forget_me"
+          icon="fa-eraser"
+        />
             </xpath>
             <xpath expr="//page[1]" position="before">
                 <page
@@ -196,19 +205,5 @@
         <field
       name="context"
     >{'res_partner_search_mode': 'customer', 'search_default_type_supporter': 1}</field>
-    </record>
-
-    <record model="ir.actions.server" id="forget_me_action">
-        <field name="name">Forget me</field>
-        <field name="model_id" ref="base.model_res_partner" />
-        <field name="binding_view_types">form</field>
-        <field name="state">code</field>
-        <field name="code">
-            action = records.forget_me()
-        </field>
-        <field
-      name="groups_id"
-      eval="[(4,ref('sponsorship_compassion.forget_me_group', raise_if_not_found=False))]"
-    />
     </record>
 </odoo>
