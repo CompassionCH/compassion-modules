@@ -381,7 +381,7 @@ class TranslationLeaderboard(models.Model):
             self.with_context(leaderboard_system=True).sudo().create(to_create)
 
     @api.model
-    def cron_refresh_leaderboards(self):
+    def _cron_refresh_leaderboards(self):
         """Periodic job (every 10 minutes): leaderboard lifecycle only.
 
         Creates the weekly and monthly leaderboards, moves leaderboards
