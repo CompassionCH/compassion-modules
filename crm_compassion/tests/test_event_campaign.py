@@ -185,6 +185,21 @@ class TestEventCampaign(TransactionCase):
         line = self._invoice_line(campaign_id=run.campaign_id.id)
         self.assertEqual(line.event_id, run)
 
+    def test_line_event_not_from_campaign_of_ordinary_event(self):
+        """An event of a tour belongs to the tour's campaign: a donation with
+        only that campaign is not the event's."""
+        if "source_id" not in self.env["account.move"]._fields:
+            self.skipTest("account.move has no UTM without the sale module")
+        campaign = self.env["utm.campaign"].create({"title": "Campaign test tour"})
+        evening = self._event(campaign_id=campaign.id)
+        self.assertEqual(evening.campaign_id, campaign)
+        line = self._invoice_line(campaign_id=campaign.id)
+        self.assertFalse(line.event_id)
+        line = self._invoice_line(
+            campaign_id=campaign.id, source_id=evening.source_id.id
+        )
+        self.assertEqual(line.event_id, evening)
+
     def test_line_event_when_invoice_source_set_later(self):
         if "source_id" not in self.env["account.move"]._fields:
             self.skipTest("account.move has no UTM without the sale module")
@@ -296,3 +311,20 @@ class TestEventCampaign(TransactionCase):
         self.assertEqual(account.plan_id, plan)
         self.assertEqual(account.source_id, concert.source_id)
         self.assertEqual(account.event_id, concert)
+
+    def test_track_expenses_reuses_event_account(self):
+        """The account an event gets on creation is the one Track expenses
+        opens on its source, or on its campaign for a peer-to-peer event."""
+        concert = self._event(name="Campaign test account concert")
+        self.assertTrue(concert.analytic_id)
+        self.assertEqual(concert.analytic_id.source_id, concert.source_id)
+        self.assertFalse(concert.analytic_id.campaign_id)
+        action = concert.source_id.action_track_expenses()
+        self.assertEqual(action["res_id"], concert.analytic_id.id)
+        self.assertEqual(concert.source_id.cost_account_ids, concert.analytic_id)
+        run = self._event(type="sport", name="Campaign test account run")
+        self.assertEqual(run.analytic_id.campaign_id, run.campaign_id)
+        action = run.campaign_id.action_track_expenses()
+        self.assertEqual(action["res_id"], run.analytic_id.id)
+        concert.type = "sport"
+        self.assertEqual(concert.analytic_id.campaign_id, concert.campaign_id)

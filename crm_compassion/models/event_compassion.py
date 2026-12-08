@@ -17,6 +17,10 @@ from odoo.tools import html2plaintext
 
 _logger = logging.getLogger(__name__)
 
+# Types of the peer-to-peer fundraising events: the event is a campaign, each
+# fundraiser a source
+PEER_TO_PEER_TYPES = ("crowdfunding", "sport")
+
 
 class EventCompassion(models.Model):
     """A Compassion event."""
@@ -373,14 +377,14 @@ class EventCompassion(models.Model):
         res = super().write(vals)
         if not self.env.context.get("no_sync"):
             for event in self:
-                # Update Analytic Account and Origin
-                event.analytic_id.write(event._get_analytic_vals())
-                event._move_analytic_to_plan()
                 utm_before = {f: event[f] for f in ("campaign_id", "source_id")}
                 if "type" in vals:
                     # A peer-to-peer event needs its campaign, another one
                     # its source
                     event.with_context(no_sync=True)._ensure_utm()
+                # Update Analytic Account and Origin
+                event.analytic_id.write(event._get_analytic_vals())
+                event._move_analytic_to_plan()
                 utm_vals = {
                     fname: event[fname].id
                     for fname in ("campaign_id", "source_id")
@@ -566,6 +570,10 @@ class EventCompassion(models.Model):
             "year": self.year,
             "partner_id": self.user_id.partner_id.id,
             "event_id": self.id,
+            # Its expenses are those of the event's source or campaign: their
+            # button Track expenses opens this account instead of a new one
+            "source_id": self.source_id.id,
+            "campaign_id": self._is_peer_to_peer() and self.campaign_id.id,
         }
 
     def _get_analytic_plan(self):
@@ -618,7 +626,7 @@ class EventCompassion(models.Model):
     def _is_peer_to_peer(self):
         """Participants of a peer-to-peer fundraising event raise funds on their
         own page: the event is the campaign, each fundraiser a source."""
-        return self.type in ("crowdfunding", "sport")
+        return self.type in PEER_TO_PEER_TYPES
 
     def _ensure_utm(self):
         """A peer-to-peer fundraising event is a campaign, another event a

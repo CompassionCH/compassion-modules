@@ -10,6 +10,8 @@
 
 from odoo import api, fields, models
 
+from .event_compassion import PEER_TO_PEER_TYPES
+
 
 class MoveLine(models.Model):
     """Add salespersons to invoice_lines."""
@@ -51,8 +53,14 @@ class MoveLine(models.Model):
                     [("source_id", "=", line.move_id.source_id.id)], limit=1
                 )
             if not event and move_utm and line.move_id.campaign_id:
+                # Only a peer-to-peer event is its campaign: the other events
+                # of a campaign (e.g. a tour) are found by their source
                 events = event_obj.search(
-                    [("campaign_id", "=", line.move_id.campaign_id.id)], limit=2
+                    [
+                        ("campaign_id", "=", line.move_id.campaign_id.id),
+                        ("type", "in", PEER_TO_PEER_TYPES),
+                    ],
+                    limit=2,
                 )
                 event = events if len(events) == 1 else event
             if not event:
