@@ -33,6 +33,7 @@ MEDIUM_BY_CATEGORY = {
     "ambassador": "Personal contact",
     "media": "Print",
     "advertising": "Print",
+    "mailing": "Email",
 }
 
 

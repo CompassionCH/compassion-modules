@@ -109,6 +109,29 @@ class TestOriginCampaign(TransactionCase):
         contract._onchange_origin_id_utm()
         self.assertEqual(contract.campaign_id, self.own)
 
+    def test_onchange_to_origin_without_campaign(self):
+        """An origin without campaign or source clears the ones of the origin
+        selected before (Unknown source), as a change of origin on a saved
+        sponsorship does."""
+        source = self.env["utm.source"].create({"name": "Origin campaign flyer"})
+        self.origin_magazine.source_id = source
+        contract = self.env["recurring.contract"].new({"type": "O"})
+        contract.origin_id = self.origin_magazine
+        contract._onchange_origin_id_utm()
+        self.assertEqual(contract.campaign_id, self.magazine)
+        self.assertEqual(contract.source_id, source)
+        contract.origin_id = self.origin_none
+        contract._onchange_origin_id_utm()
+        self.assertFalse(contract.campaign_id)
+        self.assertEqual(contract.source_id, self.unknown)
+        # a campaign chosen apart is kept
+        contract.campaign_id = self.own
+        contract.origin_id = self.origin_magazine
+        contract._onchange_origin_id_utm()
+        contract.origin_id = self.origin_none
+        contract._onchange_origin_id_utm()
+        self.assertEqual(contract.campaign_id, self.own)
+
     def test_create_keeps_own_campaign(self):
         contract = self._contract(
             origin_id=self.origin_magazine.id, campaign_id=self.own.id

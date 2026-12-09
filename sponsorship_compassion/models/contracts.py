@@ -836,13 +836,16 @@ class SponsorshipContract(models.Model):
     def _onchange_origin_id_utm(self):
         """The campaign and source follow the origin, unless chosen apart: a
         value is replaced when it is empty, Unknown, or the one of an origin
-        (e.g. of the origin selected before)."""
+        (e.g. of the origin selected before). An origin without campaign or
+        source clears them (Unknown source), as _follow_origin does."""
         unknown = self.env.ref("sponsorship_compassion.utm_source_unknown")
         origin_obj = self.env["recurring.contract.origin"]
         for fname in ORIGIN_UTM_FIELDS:
-            new_value = self.origin_id[fname]
+            new_value = self.origin_id[fname] or (
+                unknown if fname == "source_id" else self.origin_id[fname]
+            )
             value = self[fname]
-            if not new_value or value == new_value:
+            if value == new_value:
                 continue
             if (
                 not value
