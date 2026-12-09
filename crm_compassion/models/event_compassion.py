@@ -418,6 +418,17 @@ class EventCompassion(models.Model):
             default["name"] = self.name + " (copy)"
         return super().copy(default)
 
+    def copy_data(self, default=None):
+        """A copy of an ordinary event (e.g. another evening of a tour) stays in
+        its campaign; a copy of a peer-to-peer event gets its own campaign
+        (created by _ensure_utm), as each event gets its own source."""
+        vals_list = super().copy_data(default)
+        if "campaign_id" not in (default or {}):
+            for event, vals in zip(self, vals_list, strict=True):
+                if not event._is_peer_to_peer() and event.campaign_id:
+                    vals["campaign_id"] = event.campaign_id.id
+        return vals_list
+
     def unlink(self):
         """Check that the event is not linked with expenses or won
         sponsorships."""

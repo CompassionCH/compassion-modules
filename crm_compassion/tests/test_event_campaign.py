@@ -148,6 +148,19 @@ class TestEventCampaign(TransactionCase):
         self.assertTrue(copy.source_id)
         self.assertNotEqual(copy.source_id, event.source_id)
 
+    def test_copy_keeps_campaign_of_ordinary_event(self):
+        """Another evening of a tour stays in the tour; a copy of a peer-to-peer
+        event is its own campaign."""
+        tour = self.env["utm.campaign"].create({"title": "Campaign test tour"})
+        evening = self._event(campaign_id=tour.id)
+        copy = evening.copy()
+        self.assertEqual(copy.campaign_id, tour)
+        self.assertEqual(copy.origin_id.campaign_id, tour)
+        run = self._event(type="sport", name="Campaign test run")
+        run_copy = run.copy()
+        self.assertTrue(run_copy.campaign_id)
+        self.assertNotEqual(run_copy.campaign_id, run.campaign_id)
+
     def _invoice_line(self, line_vals=None, **move_vals):
         invoice = self.env["account.move"].create(
             {
