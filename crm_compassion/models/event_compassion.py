@@ -598,36 +598,26 @@ class EventCompassion(models.Model):
             hold_wizard.send()
 
     ##########################################################################
-    #              SUBSCRIPTION METHODS TO SUBSCRIBE STAFF ONLY              #
+    #                SUBSCRIPTION METHODS TO SUBSCRIBE STAFF                 #
     ##########################################################################
-    def _message_auto_subscribe_followers(self, updated_fields, default_subtype_ids):
+    def _message_auto_subscribe_followers(self, updated_values, default_subtype_ids):
+        """Also subscribe and notify the internal users among the staff.
+
+        Portal users are left out: they must not follow internal events.
         """
-        Subscribe from user_ids field which is a computed field.
-        """
-        res = []
-        if "staff_ids" in updated_fields:
-            for event in self:
-                users = event.user_ids
-                # Subscribe each staff individually
-                ambassador = event.user_id
-                for user in users:
-                    # Hack to address the mail to the correct user, change
-                    # user_id field(bypass ORM to avoid tracking field change)
-                    self.env.cr.execute(
-                        "UPDATE crm_event_compassion SET user_id = %s WHERE id = %s",
-                        (user.id, event.id),
+        res = super()._message_auto_subscribe_followers(
+            updated_values, default_subtype_ids
+        )
+        if "staff_ids" in updated_values:
+            users = self.mapped("user_ids").filtered(lambda u: u.active and not u.share)
+            for user in users:
+                res.append(
+                    (
+                        user.partner_id.id,
+                        default_subtype_ids,
+                        "mail.message_user_assigned"
+                        if user != self.env.user
+                        else False,
                     )
-                    res.extend(
-                        super(EventCompassion, event)._message_auto_subscribe_followers(
-                            {"user_ids": user.id}, default_subtype_ids
-                        )
-                    )
-                # Restore ambassador
-                user_id = "NULL"
-                if ambassador.id:
-                    user_id = ambassador.id
-                self.env.cr.execute(
-                    "UPDATE crm_event_compassion SET user_id = %s WHERE id = %s",
-                    (user_id, event.id),
                 )
         return res
