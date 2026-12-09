@@ -14,7 +14,10 @@ class CommunicationConfig(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
-        # A communication is the source of what it brings: a mailing
+        # A communication is the source of what it brings: a mailing. A
+        # config on an existing source (event, website...) keeps its category:
+        # the inherited values are written on that source.
         for vals in vals_list:
-            vals.setdefault("category", "mailing")
+            if not vals.get("source_id"):
+                vals.setdefault("category", "mailing")
         return super().create(vals_list)
