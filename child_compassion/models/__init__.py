@@ -15,6 +15,7 @@ from . import (
     field_office_disaster,
     field_office_learning,
     global_partner,
+    gmc_term,
     gmc_message,
     household,
     ir_actions_report,

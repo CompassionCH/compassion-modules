@@ -29,4 +29,13 @@
         ref="child_compassion.model_compassion_field_office"
       />
         </record>
+        <record id="gmc_term_daily_summary_cron" model="ir.cron">
+            <field name="name">GMC terms: refresh and send the terms to review</field>
+            <field name="interval_number">1</field>
+            <field name="interval_type">days</field>
+            <field name="active" eval="True" />
+            <field name="state">code</field>
+            <field name="code">model._cron_sync_and_notify()</field>
+            <field name="model_id" ref="child_compassion.model_compassion_gmc_term" />
+        </record>
 </odoo>

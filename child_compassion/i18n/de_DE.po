@@ -17,6 +17,12 @@ msgstr ""
 
 #. module: child_compassion
 #. odoo-python
+#: code:addons/child_compassion/models/gmc_term.py:0
+msgid "%(count)s new terms received from GMC are waiting for review."
+msgstr "%(count)s neue Begriffe von GMC warten auf ihre Prüfung."
+
+#. module: child_compassion
+#. odoo-python
 #: code:addons/child_compassion/models/compassion_hold.py:0
 msgid "%s - Reservation converted to hold"
 msgstr "%s - Reservierung in Hold umgewandelt"
@@ -58,6 +64,11 @@ msgid "<span>No picture available</span>"
 msgstr "<span>Kein Bild verfügbar</span>"
 
 #. module: child_compassion
+#: model:ir.model.constraint,message:child_compassion.constraint_compassion_gmc_term_term_uniq
+msgid "A GMC term can only be registered once."
+msgstr "Ein GMC-Begriff kann nur einmal erfasst werden."
+
+#. module: child_compassion
 #: model:ir.model.constraint,message:child_compassion.constraint_compassion_household_household_uniq
 msgid "A Household with the same ID already exists."
 msgstr "Es gibt bereits einen Haushalt mit der gleichen ID."
@@ -73,12 +84,6 @@ msgstr "Ein Filter ist aktiv"
 msgid "A new hold has been created because of an existing reservation."
 msgstr ""
 "Ein neuer Hold wurde aufgrund einer bestehenden Reservierung erstellt."
-
-#. module: child_compassion
-#. odoo-python
-#: code:addons/child_compassion/models/compassion_mapped_model.py:0
-msgid "A new value needs translation"
-msgstr "Ein neuer Wert muss übersetzt werden"
 
 #. module: child_compassion
 #: model:ir.model.fields.selection,name:child_compassion.selection__compassion_child_ble__child_death_subcategory__abortion-related
@@ -401,9 +406,21 @@ msgid "Agriculture"
 msgstr "Landwirtschaft"
 
 #. module: child_compassion
+#. odoo-javascript
+#: code:addons/child_compassion/static/src/gmc_term_review/gmc_term_review.js:0
+msgid "All"
+msgstr "Alle"
+
+#. module: child_compassion
 #: model:ir.model.fields,field_description:child_compassion.field_compassion_childpool_search__all_children_available
 msgid "All Children Available"
 msgstr "Alle Kinder verfügbar"
+
+#. module: child_compassion
+#. odoo-javascript
+#: code:addons/child_compassion/static/src/gmc_term_review/gmc_term_review.xml:0
+msgid "All categories"
+msgstr "Alle Kategorien"
 
 #. module: child_compassion
 #: model_terms:ir.ui.view,arch_db:child_compassion.view_child_compassion_filter
@@ -431,6 +448,12 @@ msgstr "Zuteilungsdatum"
 #: model_terms:ir.ui.view,arch_db:child_compassion.view_hold_filter
 msgid "Ambassador"
 msgstr "Botschafter"
+
+#. module: child_compassion
+#. odoo-python
+#: code:addons/child_compassion/models/gmc_term.py:0
+msgid "And %(count)s more."
+msgstr "Und %(count)s weitere."
 
 #. module: child_compassion
 #: model:ir.model.fields.selection,name:child_compassion.selection__compassion_child_ble__child_death_subcategory__anemia
@@ -549,6 +572,15 @@ msgstr "Einschätzungen"
 #: model:child.chronic.illness,value:child_compassion.illness_asthma
 msgid "Asthma"
 msgstr "Asthma"
+
+#. module: child_compassion
+#: model:ir.model.fields,help:child_compassion.field_compassion_gmc_term__missing_translation
+msgid ""
+"At least one language has no translation, or the same text as the English "
+"term."
+msgstr ""
+"Mindestens eine Sprache hat keine Übersetzung oder denselben Text wie der "
+"englische Begriff."
 
 #. module: child_compassion
 #: model:fcp.physical.activity,value:child_compassion.physical_act_athletics
@@ -1107,6 +1139,13 @@ msgid "Cassava"
 msgstr "Maniok"
 
 #. module: child_compassion
+#. odoo-javascript
+#: code:addons/child_compassion/static/src/gmc_term_review/gmc_term_review.xml:0
+#: model:ir.model.fields,field_description:child_compassion.field_compassion_gmc_term__category
+msgid "Category"
+msgstr "Kategorie"
+
+#. module: child_compassion
 #: model:compassion.field.office,religions:child_compassion.field_office_rw
 msgid ""
 "Catholic 39.9%, Pentecostal 21.3%, Protestant 14.6%, Adventist 12.2%, other "
@@ -1439,6 +1478,8 @@ msgid "Childpack report rendering context"
 msgstr "Rendering-Kontext des Kinderdossier-Berichts"
 
 #. module: child_compassion
+#. odoo-javascript
+#: code:addons/child_compassion/static/src/gmc_term_review/gmc_term_review.xml:0
 #: model:ir.actions.act_window,name:child_compassion.open_view_children_tree
 #: model:ir.ui.menu,name:child_compassion.menu_sponsorship_children
 #: model_terms:ir.ui.view,arch_db:child_compassion.view_compassion_reservation_form
@@ -1455,6 +1496,12 @@ msgstr "Kinder %s haben einen Hold, der nicht entfernt werden sollte."
 #: model:fcp.spiritual.activity,value:child_compassion.spiritual_act_reconciliation
 msgid "Children and caregiver reconciliation"
 msgstr "Versöhnung Kind-Eltern/Bezugspersonen"
+
+#. module: child_compassion
+#. odoo-javascript
+#: code:addons/child_compassion/static/src/gmc_term_review/gmc_term_review.xml:0
+msgid "Children and projects"
+msgstr "Kinder und Kinderzentren"
 
 #. module: child_compassion
 #: model:field.office.learning,description:child_compassion.learning_ha1
@@ -2083,6 +2130,14 @@ msgid "Consigned"
 msgstr "Versendet"
 
 #. module: child_compassion
+#. odoo-javascript
+#: code:addons/child_compassion/static/src/gmc_term_review/gmc_term_review.xml:0
+msgid "Consigned or sponsored children, and their projects, using the term"
+msgstr ""
+"Zugewiesene Kinder oder Patenkinder und ihre Kinderzentren, die den Begriff "
+"verwenden"
+
+#. module: child_compassion
 #: model:ir.model.fields,field_description:child_compassion.field_reformat_all_phonenumbers__consignment_hold_duration
 #: model:ir.model.fields,field_description:child_compassion.field_res_config_settings__consignment_hold_duration
 msgid "Consignment Hold Duration"
@@ -2219,6 +2274,7 @@ msgstr "Augenbohnen"
 #: model:ir.model.fields,field_description:child_compassion.field_compassion_field_office__create_uid
 #: model:ir.model.fields,field_description:child_compassion.field_compassion_global_child__create_uid
 #: model:ir.model.fields,field_description:child_compassion.field_compassion_global_partner__create_uid
+#: model:ir.model.fields,field_description:child_compassion.field_compassion_gmc_term__create_uid
 #: model:ir.model.fields,field_description:child_compassion.field_compassion_hold__create_uid
 #: model:ir.model.fields,field_description:child_compassion.field_compassion_household__create_uid
 #: model:ir.model.fields,field_description:child_compassion.field_compassion_household_member__create_uid
@@ -2287,6 +2343,7 @@ msgstr "Erstellt Holds"
 #: model:ir.model.fields,field_description:child_compassion.field_compassion_field_office__create_date
 #: model:ir.model.fields,field_description:child_compassion.field_compassion_global_child__create_date
 #: model:ir.model.fields,field_description:child_compassion.field_compassion_global_partner__create_date
+#: model:ir.model.fields,field_description:child_compassion.field_compassion_gmc_term__create_date
 #: model:ir.model.fields,field_description:child_compassion.field_compassion_hold__create_date
 #: model:ir.model.fields,field_description:child_compassion.field_compassion_household__create_date
 #: model:ir.model.fields,field_description:child_compassion.field_compassion_household_member__create_date
@@ -2686,6 +2743,7 @@ msgstr "Seuche / Epidemie"
 #: model:ir.model.fields,field_description:child_compassion.field_compassion_field_office__display_name
 #: model:ir.model.fields,field_description:child_compassion.field_compassion_global_child__display_name
 #: model:ir.model.fields,field_description:child_compassion.field_compassion_global_partner__display_name
+#: model:ir.model.fields,field_description:child_compassion.field_compassion_gmc_term__display_name
 #: model:ir.model.fields,field_description:child_compassion.field_compassion_hold__display_name
 #: model:ir.model.fields,field_description:child_compassion.field_compassion_household__display_name
 #: model:ir.model.fields,field_description:child_compassion.field_compassion_household_member__display_name
@@ -2908,6 +2966,8 @@ msgid "Engineering"
 msgstr "Maschinenbau/Technik"
 
 #. module: child_compassion
+#. odoo-javascript
+#: code:addons/child_compassion/static/src/gmc_term_review/gmc_term_review.xml:0
 #: model:child.major.course.study,value:child_compassion.course_english
 msgid "English"
 msgstr "Englisch"
@@ -2917,6 +2977,11 @@ msgstr "Englisch"
 #: model:ir.model.fields,field_description:child_compassion.field_compassion_project__description_en
 msgid "English description"
 msgstr "Englische Beschreibung"
+
+#. module: child_compassion
+#: model:ir.model.fields,field_description:child_compassion.field_compassion_gmc_term__name
+msgid "English term"
+msgstr "Englischer Begriff"
 
 #. module: child_compassion
 #: model:ir.model.fields,field_description:child_compassion.field_child_christian_activity__value
@@ -3428,10 +3493,21 @@ msgid "Female Role"
 msgstr "Weibliche Rolle"
 
 #. module: child_compassion
+#. odoo-javascript
+#: code:addons/child_compassion/static/src/gmc_term_review/gmc_term_review.xml:0
+msgid "Fetch from GMC"
+msgstr "Von GMC abrufen"
+
+#. module: child_compassion
 #: model:ir.actions.server,name:child_compassion.fetch_missing_child_terms
 #: model:ir.actions.server,name:child_compassion.fetch_missing_project_terms
 msgid "Fetch missing terms from GMC"
 msgstr "Holt fehlende Begriffe aus GMC"
+
+#. module: child_compassion
+#: model:ir.model.fields,field_description:child_compassion.field_compassion_gmc_term__gmc_fetch_done
+msgid "Fetched from GMC"
+msgstr "Von GMC abgerufen"
 
 #. module: child_compassion
 #: model:ir.ui.menu,name:child_compassion.menu_field_section
@@ -3746,6 +3822,43 @@ msgstr "Zukünftige Hoffnungen"
 #: model:ir.model.fields,field_description:child_compassion.field_compassion_project_ile__future_involvement_ids
 msgid "Future involvement"
 msgstr "Künftiges Engagement"
+
+#. module: child_compassion
+#: model:ir.actions.client,name:child_compassion.action_gmc_term_review
+#: model:ir.ui.menu,name:child_compassion.menu_gmc_term_review
+msgid "GMC Terms"
+msgstr "GMC-Begriffe"
+
+#. module: child_compassion
+#. odoo-python
+#: code:addons/child_compassion/models/gmc_term.py:0
+msgid "GMC gave no new translation."
+msgstr "GMC hat keine neue Übersetzung geliefert."
+
+#. module: child_compassion
+#: model:ir.model,name:child_compassion.model_compassion_gmc_term
+msgid "GMC term translation"
+msgstr "Übersetzung eines GMC-Begriffs"
+
+#. module: child_compassion
+#. odoo-python
+#: code:addons/child_compassion/models/gmc_term.py:0
+msgid "GMC terms can only be changed from the review screen."
+msgstr "GMC-Begriffe können nur über die Prüfansicht geändert werden."
+
+#. module: child_compassion
+#: model:ir.actions.server,name:child_compassion.gmc_term_daily_summary_cron_ir_actions_server
+msgid "GMC terms: refresh and send the terms to review"
+msgstr "GMC-Begriffe: aktualisieren und die zu prüfenden Begriffe senden"
+
+#. module: child_compassion
+#. odoo-python
+#: code:addons/child_compassion/models/gmc_term.py:0
+msgid ""
+"GMC translated %(count)s terms. Review them in the terms of the record."
+msgstr ""
+"GMC hat %(count)s Begriffe übersetzt. Sie können in den Begriffen des "
+"Datensatzes geprüft werden."
 
 #. module: child_compassion
 #: model:ir.model.fields,field_description:child_compassion.field_compassion_project__interested_partner_ids
@@ -4417,6 +4530,7 @@ msgstr "Ich will Kinder aus allen Ländern"
 #: model:ir.model.fields,field_description:child_compassion.field_compassion_field_office__id
 #: model:ir.model.fields,field_description:child_compassion.field_compassion_global_child__id
 #: model:ir.model.fields,field_description:child_compassion.field_compassion_global_partner__id
+#: model:ir.model.fields,field_description:child_compassion.field_compassion_gmc_term__id
 #: model:ir.model.fields,field_description:child_compassion.field_compassion_hold__id
 #: model:ir.model.fields,field_description:child_compassion.field_compassion_household__id
 #: model:ir.model.fields,field_description:child_compassion.field_compassion_household_member__id
@@ -5653,6 +5767,7 @@ msgstr "Letztes Update"
 #: model:ir.model.fields,field_description:child_compassion.field_compassion_field_office__write_uid
 #: model:ir.model.fields,field_description:child_compassion.field_compassion_global_child__write_uid
 #: model:ir.model.fields,field_description:child_compassion.field_compassion_global_partner__write_uid
+#: model:ir.model.fields,field_description:child_compassion.field_compassion_gmc_term__write_uid
 #: model:ir.model.fields,field_description:child_compassion.field_compassion_hold__write_uid
 #: model:ir.model.fields,field_description:child_compassion.field_compassion_household__write_uid
 #: model:ir.model.fields,field_description:child_compassion.field_compassion_household_member__write_uid
@@ -5715,6 +5830,7 @@ msgstr "Zuletzt aktualisiert von"
 #: model:ir.model.fields,field_description:child_compassion.field_compassion_field_office__write_date
 #: model:ir.model.fields,field_description:child_compassion.field_compassion_global_child__write_date
 #: model:ir.model.fields,field_description:child_compassion.field_compassion_global_partner__write_date
+#: model:ir.model.fields,field_description:child_compassion.field_compassion_gmc_term__write_date
 #: model:ir.model.fields,field_description:child_compassion.field_compassion_hold__write_date
 #: model:ir.model.fields,field_description:child_compassion.field_compassion_household__write_date
 #: model:ir.model.fields,field_description:child_compassion.field_compassion_household_member__write_date
@@ -6338,6 +6454,17 @@ msgid "Min Days Waiting"
 msgstr "Min. Tage Wartezeit"
 
 #. module: child_compassion
+#: model:ir.model.fields,field_description:child_compassion.field_compassion_gmc_term__missing_translation
+msgid "Missing Translation"
+msgstr "Fehlende Übersetzung"
+
+#. module: child_compassion
+#. odoo-javascript
+#: code:addons/child_compassion/static/src/gmc_term_review/gmc_term_review.xml:0
+msgid "Missing translations only"
+msgstr "Nur fehlende Übersetzungen"
+
+#. module: child_compassion
 #: model:ir.model.fields.selection,name:child_compassion.selection__compassion_project__current_weather__mist
 msgid "Mist"
 msgstr "Nebel"
@@ -6688,6 +6815,12 @@ msgid "New Disaster Alert Update"
 msgstr "Katastrophenalarm Update"
 
 #. module: child_compassion
+#. odoo-python
+#: code:addons/child_compassion/models/gmc_term.py:0
+msgid "New GMC terms to review"
+msgstr "Neue GMC-Begriffe zu prüfen"
+
+#. module: child_compassion
 #: model:ir.model.fields,field_description:child_compassion.field_compassion_child_ble__new_program
 msgid "New Program"
 msgstr "Neues Programm"
@@ -6915,6 +7048,12 @@ msgid "No money hold extension"
 msgstr "No Money Hold Verlängerung"
 
 #. module: child_compassion
+#. odoo-javascript
+#: code:addons/child_compassion/static/src/gmc_term_review/gmc_term_review.xml:0
+msgid "No term matches these filters."
+msgstr "Kein Begriff entspricht diesen Filtern."
+
+#. module: child_compassion
 #: model:ir.model.fields,field_description:child_compassion.field_compassion_child__non_latin_name
 msgid "Non Latin Name"
 msgstr "Nicht lateinischer Name"
@@ -7058,6 +7197,15 @@ msgstr "Anzahl Brüder:"
 #: code:addons/child_compassion/wizards/project_description.py:0
 msgid "Number of children"
 msgstr "Anzahl Kinder im Kinderzentrum:"
+
+#. module: child_compassion
+#: model:ir.model.fields,help:child_compassion.field_compassion_gmc_term__usage_count
+msgid ""
+"Number of consigned or sponsored children and of their projects using the "
+"term. Refreshed every day."
+msgstr ""
+"Anzahl zugewiesener Kinder oder Patenkinder und ihrer Kinderzentren, die den"
+" Begriff verwenden. Wird täglich aktualisiert."
 
 #. module: child_compassion
 #: model:ir.model.fields,field_description:child_compassion.field_child_christian_activity__message_has_error_counter
@@ -7266,6 +7414,12 @@ msgstr "Pausiert"
 #: model:child.christian.activity,value:child_compassion.christian_activity_nothing
 msgid "Only attends project"
 msgstr "Besucht nur das Kinderzentrum"
+
+#. module: child_compassion
+#. odoo-javascript
+#: code:addons/child_compassion/static/src/gmc_term_review/gmc_term_review.xml:0
+msgid "Open the term"
+msgstr "Begriff öffnen"
 
 #. module: child_compassion
 #: model:res.lang.compassion,name:child_compassion.lang_compassion_oriya
@@ -8270,6 +8424,8 @@ msgid "Projected Transition Date"
 msgstr "Voraussichtliches Datum für den Übergang"
 
 #. module: child_compassion
+#. odoo-javascript
+#: code:addons/child_compassion/static/src/gmc_term_review/gmc_term_review.xml:0
 #: model:ir.model.fields,field_description:child_compassion.field_compassion_childpool_search__fcp_ids
 #: model:ir.ui.menu,name:child_compassion.menu_sponsorship_project
 msgid "Projects"
@@ -8392,6 +8548,12 @@ msgstr "Hülsenfrüchte"
 #: model:fcp.spiritual.activity,value:child_compassion.spiritual_act_puppets
 msgid "Puppet shows"
 msgstr "Anspiele mit Puppen"
+
+#. module: child_compassion
+#. odoo-javascript
+#: code:addons/child_compassion/static/src/gmc_term_review/gmc_term_review.xml:0
+msgid "Put back in review"
+msgstr "Wieder zur Prüfung stellen"
 
 #. module: child_compassion
 #: model:child.hobby,value:child_compassion.child_hobby_phrases
@@ -8759,6 +8921,29 @@ msgid "Return Action"
 msgstr "Rückholaktion"
 
 #. module: child_compassion
+#. odoo-python
+#: code:addons/child_compassion/models/gmc_term.py:0
+msgid "Review the terms"
+msgstr "Begriffe prüfen"
+
+#. module: child_compassion
+#. odoo-javascript
+#: code:addons/child_compassion/static/src/gmc_term_review/gmc_term_review.js:0
+#: model:ir.model.fields.selection,name:child_compassion.selection__compassion_gmc_term__state__reviewed
+msgid "Reviewed"
+msgstr "Geprüft"
+
+#. module: child_compassion
+#: model:ir.model.fields,field_description:child_compassion.field_compassion_gmc_term__reviewed_by_id
+msgid "Reviewed By"
+msgstr "Geprüft von"
+
+#. module: child_compassion
+#: model:ir.model.fields,field_description:child_compassion.field_compassion_gmc_term__reviewed_date
+msgid "Reviewed Date"
+msgstr "Prüfdatum"
+
+#. module: child_compassion
 #: model:child.school.subject,value:child_compassion.school_poetry
 msgid "Rhymes / Poetry"
 msgstr "Gedichte und Reime"
@@ -9021,6 +9206,12 @@ msgid "Search View"
 msgstr "Suchansicht"
 
 #. module: child_compassion
+#. odoo-javascript
+#: code:addons/child_compassion/static/src/gmc_term_review/gmc_term_review.xml:0
+msgid "Search an English term"
+msgstr "Englischen Begriff suchen"
+
+#. module: child_compassion
 #: model_terms:ir.ui.view,arch_db:child_compassion.view_child_compassion_filter
 msgid "Search child"
 msgstr "Kind suchen"
@@ -9108,6 +9299,11 @@ msgstr "Gesendet"
 #: model:ir.model.fields,field_description:child_compassion.field_demand_planning__sent_date
 msgid "Sent Date"
 msgstr "Sendedatum"
+
+#. module: child_compassion
+#: model:ir.model.fields,field_description:child_compassion.field_compassion_gmc_term__summary_sent
+msgid "Sent in summary"
+msgstr "In Zusammenfassung gesendet"
 
 #. module: child_compassion
 #: model:connect.month,name:child_compassion.connect_month_sep
@@ -9519,6 +9715,7 @@ msgstr "Anzahl Mitarbeitende"
 #. module: child_compassion
 #: model:ir.model.fields,field_description:child_compassion.field_child_disaster_impact__state
 #: model:ir.model.fields,field_description:child_compassion.field_compassion_child__state
+#: model:ir.model.fields,field_description:child_compassion.field_compassion_gmc_term__state
 #: model:ir.model.fields,field_description:child_compassion.field_compassion_hold__state
 #: model:ir.model.fields,field_description:child_compassion.field_compassion_reservation__state
 #: model:ir.model.fields,field_description:child_compassion.field_demand_planning__state
@@ -9856,6 +10053,47 @@ msgid "Telegu"
 msgstr "Telugu"
 
 #. module: child_compassion
+#: model:ir.model.fields,field_description:child_compassion.field_compassion_gmc_term__res_id
+msgid "Term ID"
+msgstr "Begriffs-ID"
+
+#. module: child_compassion
+#: model:ir.model.fields,field_description:child_compassion.field_compassion_gmc_term__res_model
+msgid "Term model"
+msgstr "Begriffsmodell"
+
+#. module: child_compassion
+#: model:ir.model.fields,help:child_compassion.field_compassion_gmc_term__category
+msgid "Term model, or model and field for selection labels."
+msgstr "Begriffsmodell, oder Modell und Feld bei Auswahlbezeichnungen."
+
+#. module: child_compassion
+#. odoo-python
+#: code:addons/child_compassion/models/gmc_term.py:0
+msgid "Terms are not translated in %(lang)s."
+msgstr "Begriffe werden nicht in %(lang)s übersetzt."
+
+#. module: child_compassion
+#. odoo-python
+#: code:addons/child_compassion/models/gmc_term.py:0
+msgid "Terms can only be reviewed for children or projects."
+msgstr "Begriffe können nur für Kinder oder Kinderzentren geprüft werden."
+
+#. module: child_compassion
+#. odoo-python
+#: code:addons/child_compassion/models/compassion_mapped_model.py:0
+msgid "Terms of %(name)s"
+msgstr "Begriffe: %(name)s"
+
+#. module: child_compassion
+#: model:ir.model.fields,field_description:child_compassion.field_compassion_child__gmc_term_review_count
+#: model:ir.model.fields,field_description:child_compassion.field_compassion_project__gmc_term_review_count
+#: model_terms:ir.ui.view,arch_db:child_compassion.view_compassion_child_form
+#: model_terms:ir.ui.view,arch_db:child_compassion.view_compassion_project_form
+msgid "Terms to review"
+msgstr "Zu prüfende Begriffe"
+
+#. module: child_compassion
 #: model:ir.model.fields,field_description:child_compassion.field_compassion_project__territory
 msgid "Territory"
 msgstr "Territorium"
@@ -9927,6 +10165,13 @@ msgid ""
 msgstr ""
 "Die Kinder lernen, wie man sich die Zähne putzt oder sich vor Malaria "
 "schützen kann."
+
+#. module: child_compassion
+#. odoo-python
+#: code:addons/child_compassion/models/child_compassion.py:0
+msgid "The descriptions of the child and its project were updated."
+msgstr ""
+"Die Beschreibungen des Kindes und seines Kinderzentrums wurden aktualisiert."
 
 #. module: child_compassion
 #: model:ir.model.constraint,message:child_compassion.constraint_fo_disaster_alert_disaster_id
@@ -10049,6 +10294,23 @@ msgstr ""
 " Gott für ihre Hingabe und beten auch für ihre Familien."
 
 #. module: child_compassion
+#: model:ir.model.fields,help:child_compassion.field_compassion_gmc_term__summary_sent
+msgid "The term was sent in the daily summary to the reviewers."
+msgstr ""
+"Der Begriff wurde in der täglichen Zusammenfassung an die Prüfenden "
+"gesendet."
+
+#. module: child_compassion
+#: model:ir.model.fields,help:child_compassion.field_compassion_gmc_term__gmc_fetch_done
+msgid ""
+"The translations were already requested from GMC. The term is no longer "
+"fetched automatically when a child or project uses it."
+msgstr ""
+"Die Übersetzungen wurden bereits bei GMC angefragt. Der Begriff wird nicht "
+"mehr automatisch abgerufen, wenn ein Kind oder ein Kinderzentrum ihn "
+"verwendet."
+
+#. module: child_compassion
 #: model:child.major.course.study,value:child_compassion.course_theology
 #: model:child.major.course.study,value:child_compassion.course_theology_christian
 msgid "Theology"
@@ -10070,12 +10332,9 @@ msgstr ""
 
 #. module: child_compassion
 #. odoo-python
-#: code:addons/child_compassion/models/compassion_mapped_model.py:0
-msgid ""
-"This is a new value that needs translation for printing the child dossier."
-msgstr ""
-"Dies ist ein neuer Wert, der für das Drucken des Kinderdossiers übersetzt "
-"werden muss."
+#: code:addons/child_compassion/models/gmc_term.py:0
+msgid "This term was removed."
+msgstr "Dieser Begriff wurde entfernt."
 
 #. module: child_compassion
 #: model:compassion.field.office,tpl_praise:child_compassion.field_office_ec
@@ -10149,6 +10408,13 @@ msgstr "Wellblech"
 #: model:ir.model.fields,field_description:child_compassion.field_field_office_learning__title
 msgid "Title"
 msgstr "Titel"
+
+#. module: child_compassion
+#. odoo-javascript
+#: code:addons/child_compassion/static/src/gmc_term_review/gmc_term_review.js:0
+#: model:ir.model.fields.selection,name:child_compassion.selection__compassion_gmc_term__state__to_review
+msgid "To review"
+msgstr "Zu prüfen"
 
 #. module: child_compassion
 #: model_terms:ir.ui.view,arch_db:child_compassion.view_compassion_childpool_form
@@ -10232,6 +10498,11 @@ msgstr "Übergeleitet"
 #: model:ir.model.fields,field_description:child_compassion.field_res_lang_compassion_translatable
 msgid "Translatable"
 msgstr "Übersetzbar"
+
+#. module: child_compassion
+#: model:ir.model.fields,field_description:child_compassion.field_compassion_gmc_term__res_field
+msgid "Translated field"
+msgstr "Übersetztes Feld"
 
 #. module: child_compassion
 #: model:ir.model.fields,field_description:child_compassion.field_compassion_field_office__translated_language_ids
@@ -10460,6 +10731,12 @@ msgid "Update ID"
 msgstr "Update-ID"
 
 #. module: child_compassion
+#. odoo-javascript
+#: code:addons/child_compassion/static/src/gmc_term_review/gmc_term_review.xml:0
+msgid "Update child description"
+msgstr "Kinderbeschreibung aktualisieren"
+
+#. module: child_compassion
 #: model:ir.actions.server,name:child_compassion.update_child_pictures
 msgid "Update pictures"
 msgstr "Bilder aktualisieren"
@@ -10475,9 +10752,30 @@ msgid "Us Grade Level"
 msgstr "US-Klassenstufe"
 
 #. module: child_compassion
+#: model:ir.model.fields,field_description:child_compassion.field_compassion_gmc_term__usage_count
+msgid "Usage"
+msgstr "Verwendung"
+
+#. module: child_compassion
 #: model:ir.model.fields,field_description:child_compassion.field_compassion_project__usd
 msgid "Usd"
 msgstr "USD"
+
+#. module: child_compassion
+#. odoo-javascript
+#: code:addons/child_compassion/static/src/gmc_term_review/gmc_term_review.xml:0
+msgid "Used"
+msgstr "Verwendet"
+
+#. module: child_compassion
+#: model:ir.model.fields,field_description:child_compassion.field_compassion_gmc_term__used_for_child
+msgid "Used for children"
+msgstr "Für Kinder verwendet"
+
+#. module: child_compassion
+#: model:ir.model.fields,field_description:child_compassion.field_compassion_gmc_term__used_for_project
+msgid "Used for projects"
+msgstr "Für Kinderzentren verwendet"
 
 #. module: child_compassion
 #: model:res.groups,name:child_compassion.group_sponsorship
@@ -10510,6 +10808,18 @@ msgstr "Durch Impfung vermeidbare Krankheiten"
 #: model_terms:ir.ui.view,arch_db:child_compassion.view_compassion_global_child_attributes_form
 msgid "Validate"
 msgstr "Bestätigen"
+
+#. module: child_compassion
+#. odoo-javascript
+#: code:addons/child_compassion/static/src/gmc_term_review/gmc_term_review.xml:0
+msgid "Validate the translations"
+msgstr "Übersetzungen bestätigen"
+
+#. module: child_compassion
+#. odoo-javascript
+#: code:addons/child_compassion/static/src/gmc_term_review/gmc_term_review.xml:0
+msgid "Validate this page"
+msgstr "Diese Seite bestätigen"
 
 #. module: child_compassion
 #: model:ir.model.fields,field_description:child_compassion.field_fo_high_risk__value
