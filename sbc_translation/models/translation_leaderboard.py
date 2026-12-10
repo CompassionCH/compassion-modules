@@ -170,10 +170,9 @@ class TranslationLeaderboard(models.Model):
                 start = pytz.utc.localize(board.start_at).astimezone(LEADERBOARD_TZ)
                 if board.leaderboard_type == "weekly":
                     iso_year, iso_week, _day = start.isocalendar()
-                    board.name = _("Week %(week)s - %(year)s") % {
-                        "week": iso_week,
-                        "year": iso_year,
-                    }
+                    board.name = _(
+                        "Week %(week)s - %(year)s", week=iso_week, year=iso_year
+                    )
                 else:
                     board.name = start.strftime("%m/%Y")
             else:
