@@ -58,6 +58,32 @@ class TranslationBadge(models.Model):
                     _("The campaign end date must be on or after its start date.")
                 )
 
+    @api.constrains("badge_type")
+    def _check_leaderboard_campaign(self):
+        """A badge linked to a leaderboard must stay a campaign: the
+        leaderboard takes its period from the campaign dates.
+        """
+        not_campaign = self.filtered(lambda b: b.badge_type != "campaign")
+        if not_campaign and self.env["translation.leaderboard"].sudo().search_count(
+            [("campaign_id", "in", not_campaign.ids)], limit=1
+        ):
+            raise ValidationError(
+                _(
+                    "This badge is linked to a leaderboard: it must stay a "
+                    "campaign badge."
+                )
+            )
+
+    def write(self, vals):
+        res = super().write(vals)
+        if {"start_date", "end_date"} & set(vals):
+            # The period of their scheduled leaderboards follows the campaign
+            # dates: start them now if the new period has already begun.
+            self.env["translation.leaderboard"].sudo().search(
+                [("campaign_id", "in", self.ids), ("state", "!=", "final")]
+            )._update_state()
+        return res
+
 
 class TranslationUserBadge(models.Model):
     _name = "translation.user.badge"
