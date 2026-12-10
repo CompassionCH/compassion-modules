@@ -26,12 +26,15 @@ export class GmcTermReview extends Component {
     this.actionService = useService("action");
     this.notification = useService("notification");
     const context = this.props.action.context || {};
-    this.owner = context.gmc_term_owner_model
-      ? {
-          id: context.gmc_term_owner_id,
-          model: context.gmc_term_owner_model,
-        }
-      : null;
+    // After a reload, the child or the project comes from the URL: its id
+    // from the path, its model from the state saved below
+    const model =
+      context.gmc_term_owner_model || this.props.action.params?.active_model;
+    const id = context.gmc_term_owner_id || context.active_id;
+    this.owner = model && id ? { id, model } : null;
+    if (this.owner) {
+      this.props.updateActionState?.({ active_model: model });
+    }
     this.state = useState({
       categories: [],
       cellStatus: {},
@@ -72,11 +75,25 @@ export class GmcTermReview extends Component {
       },
       total: this.state.total,
     }));
-    onWillStart(() => this.load());
+    onWillStart(() => Promise.all([this.load(), this.loadOwnerTitle()]));
   }
 
   get rowsToReview() {
     return this.state.rows.filter((row) => row.state === "to_review");
+  }
+
+  async loadOwnerTitle() {
+    // Restored from the URL, the screen has no title: the child or the
+    // project gives it, as when its button opens the screen
+    if (!this.owner || this.props.action.name) {
+      return;
+    }
+    const action = await this.orm.call(
+      this.owner.model,
+      "action_open_gmc_terms",
+      [[this.owner.id]],
+    );
+    this.env.config.setDisplayName(action.name);
   }
 
   async waitForSaves() {
