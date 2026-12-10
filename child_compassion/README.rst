@@ -105,6 +105,10 @@ background job and puts the term in review.
   translations: the descriptions don't change when a term is edited.
 - The translations entered by users are kept: GMC only fills the
   translations that are missing.
+- GMC doesn't translate a term that it sends in a list with other terms
+  (the activities of a project...): GMC sorts such a list by its text in
+  each language, so the translation of each term can't be told apart.
+  These terms wait for a translation from a reviewer.
 
 Changelog
 =========
