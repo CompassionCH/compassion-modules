@@ -11,7 +11,7 @@ from datetime import timedelta
 from freezegun import freeze_time
 
 from odoo import fields
-from odoo.exceptions import AccessError, UserError
+from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.service.model import get_public_method
 from odoo.tests import TransactionCase, tagged
 
@@ -264,3 +264,31 @@ class TestTranslationLeaderboard(TransactionCase):
             board.with_user(self.manager).write({"state": "final"})
         with self.assertRaises(UserError):
             board.with_user(self.manager).write({"end_at": "2031-06-01 00:00:00"})
+
+    # ------------------------------------------------------------------
+    # Link to the campaign badge
+    # ------------------------------------------------------------------
+    @freeze_time("2031-04-01 10:00:00")
+    def test_leaderboard_cannot_be_linked_to_another_badge_type(self):
+        """The domain of campaign_id only filters the form: the server must
+        refuse a badge that is not a campaign (e.g. sent over RPC), even when
+        it has dates.
+        """
+        volume = self.env["translation.badge"].create(
+            {
+                "name": "Volume badge",
+                "badge_type": "count",
+                "threshold": 10,
+                "start_date": "2031-05-01",
+                "end_date": "2031-05-07",
+            }
+        )
+        with self.assertRaises(ValidationError):
+            self.Leaderboard.with_user(self.manager).create({"campaign_id": volume.id})
+
+    @freeze_time("2031-04-01 10:00:00")
+    def test_linked_badge_must_stay_a_campaign(self):
+        badge = self._campaign_badge("2031-05-01", "2031-05-07")
+        self.Leaderboard.with_user(self.manager).create({"campaign_id": badge.id})
+        with self.assertRaises(ValidationError):
+            badge.with_user(self.manager).write({"badge_type": "count"})

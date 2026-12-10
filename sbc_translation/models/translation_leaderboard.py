@@ -230,6 +230,18 @@ class TranslationLeaderboard(models.Model):
                 raise ValidationError(
                     _("Only campaign leaderboards can be linked to a campaign.")
                 )
+            campaign = board.campaign_id
+            if campaign and (
+                campaign.badge_type != "campaign"
+                or not campaign.start_date
+                or not campaign.end_date
+            ):
+                raise ValidationError(
+                    _(
+                        "A leaderboard can only be linked to a campaign badge "
+                        "with a start date and an end date."
+                    )
+                )
 
     # ------------------------------------------------------------------
     # ORM overrides: protect the ranking from manual edition
