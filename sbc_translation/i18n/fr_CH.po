@@ -1122,9 +1122,10 @@ msgstr "Total cumulé"
 #. module: sbc_translation
 #: model:ir.model.fields,help:sbc_translation.field_translation_leaderboard__show_inactive_users
 msgid ""
-"List translators with 0 points after the ranked ones, without rank number "
-"('Not ranked yet')."
+"Campaign leaderboards only, set before the campaign starts. List translators "
+"with 0 points after the ranked ones, without rank number ('Not ranked yet')."
 msgstr ""
+"Classements de campagne uniquement, à régler avant le début de la campagne. "
 "Afficher les traducteurs à 0 point après ceux qui sont classés, sans numéro "
 "de rang (« Pas encore classé »)."
 

@@ -132,7 +132,8 @@ class TranslationLeaderboard(models.Model):
         "generated automatically by the system.",
     )
     show_inactive_users = fields.Boolean(
-        help="List translators with 0 points after the ranked ones, "
+        help="Campaign leaderboards only, set before the campaign starts. "
+        "List translators with 0 points after the ranked ones, "
         "without rank number ('Not ranked yet')."
     )
 

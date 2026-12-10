@@ -36,7 +36,9 @@
                             <field name="campaign_id" required="leaderboard_type == 'campaign'"
                                    invisible="leaderboard_type != 'campaign'"
                                    readonly="state != 'scheduled'"/>
-                            <field name="show_inactive_users" readonly="state != 'scheduled'"/>
+                            <field name="show_inactive_users"
+                                   invisible="leaderboard_type != 'campaign'"
+                                   readonly="state != 'scheduled'"/>
                         </group>
                         <group>
                             <!-- Always taken from the campaign dates -->

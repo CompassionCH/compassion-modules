@@ -1123,9 +1123,10 @@ msgstr "Gesamtzahl"
 #. module: sbc_translation
 #: model:ir.model.fields,help:sbc_translation.field_translation_leaderboard__show_inactive_users
 msgid ""
-"List translators with 0 points after the ranked ones, without rank number "
-"('Not ranked yet')."
+"Campaign leaderboards only, set before the campaign starts. List translators "
+"with 0 points after the ranked ones, without rank number ('Not ranked yet')."
 msgstr ""
+"Nur für Kampagnen-Ranglisten, vor dem Start der Kampagne festzulegen. "
 "Übersetzer mit 0 Punkten nach den platzierten auflisten, ohne Rangnummer "
 "(«Noch nicht platziert»)."
 
