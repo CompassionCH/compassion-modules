@@ -1,0 +1,54 @@
+.o_gmc_term_review {
+  .o_content {
+    overflow: auto;
+  }
+
+  .o_gmc_term_table {
+    thead th {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      background-color: $o-view-background-color;
+      white-space: nowrap;
+    }
+
+    .o_gmc_term_category {
+      width: 12rem;
+    }
+
+    .o_gmc_term_english {
+      min-width: 12rem;
+      font-weight: $font-weight-bold;
+    }
+
+    td {
+      min-width: 10rem;
+    }
+  }
+
+  .o_gmc_term_reviewed td {
+    opacity: 0.6;
+  }
+
+  .o_gmc_term_input {
+    transition:
+      border-color 0.3s,
+      background-color 0.3s;
+
+    &.o_gmc_term_missing {
+      background-color: rgba($warning, 0.15);
+    }
+
+    &.o_gmc_term_saving {
+      border-color: $info;
+    }
+
+    &.o_gmc_term_saved {
+      border-color: $success;
+    }
+
+    &.o_gmc_term_error {
+      border-color: $danger;
+    }
+  }
+}

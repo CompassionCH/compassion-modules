@@ -1,0 +1,218 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<templates xml:space="preserve">
+
+    <t t-name="child_compassion.GmcTermReview">
+        <div class="o_action o_gmc_term_review">
+            <Layout display="{ controlPanel: {} }">
+                <t t-set-slot="control-panel-create-button">
+                    <button
+            t-if="owner"
+            type="button"
+            class="btn btn-primary"
+            t-att-disabled="state.fetching"
+            t-on-click="fetchFromGmc"
+          >
+                        <i
+              t-attf-class="fa {{ state.fetching ? 'fa-spinner fa-spin' : 'fa-download' }} me-1"
+            />
+                        Fetch from GMC
+                    </button>
+                    <button
+            t-if="owner and owner.model === 'compassion.child'"
+            type="button"
+            class="btn btn-secondary"
+            t-att-disabled="state.updatingDescription"
+            t-on-click="updateDescriptions"
+          >
+                        <i
+              t-attf-class="fa {{ state.updatingDescription ? 'fa-spinner fa-spin' : 'fa-refresh' }} me-1"
+            />
+                        Update child description
+                    </button>
+                    <button
+            type="button"
+            class="btn btn-secondary"
+            t-att-disabled="!rowsToReview.length"
+            t-on-click="() => this.validate(state.rows)"
+          >
+                        <i class="fa fa-check me-1" />
+                        Validate this page
+                    </button>
+                </t>
+                <div
+          class="o_gmc_term_toolbar d-flex flex-wrap align-items-center gap-3 px-3 py-2 border-bottom"
+        >
+                    <div class="btn-group" role="group">
+                        <t
+              t-foreach="stateFilters"
+              t-as="option"
+              t-key="option.value"
+            >
+                            <button
+                type="button"
+                class="btn btn-sm"
+                t-att-class="state.filters.state === option.value ? 'btn-primary' : 'btn-outline-secondary'"
+                t-on-click="() => this.onFilterChange('state', option.value)"
+              >
+                                <t t-esc="option.label" />
+                                <span
+                  t-if="option.value === 'to_review'"
+                  class="badge rounded-pill text-bg-light ms-1"
+                  t-esc="state.toReviewCount"
+                />
+                            </button>
+                        </t>
+                    </div>
+                    <select
+            t-if="!owner"
+            class="form-select form-select-sm w-auto"
+            t-on-change="(ev) => this.onFilterChange('scope', ev.target.value)"
+          >
+                        <option
+              value="all"
+              t-att-selected="state.filters.scope === 'all'"
+            >Children and projects</option>
+                        <option
+              value="child"
+              t-att-selected="state.filters.scope === 'child'"
+            >Children</option>
+                        <option
+              value="project"
+              t-att-selected="state.filters.scope === 'project'"
+            >Projects</option>
+                    </select>
+                    <select
+            class="form-select form-select-sm w-auto"
+            t-on-change="(ev) => this.onFilterChange('category', ev.target.value)"
+          >
+                        <option value="">All categories</option>
+                        <t
+              t-foreach="state.categories"
+              t-as="category"
+              t-key="category.key"
+            >
+                            <option
+                t-att-value="category.key"
+                t-att-selected="state.filters.category === category.key"
+                t-esc="category.label"
+              />
+                        </t>
+                    </select>
+                    <div class="form-check form-switch mb-0">
+                        <input
+              id="o_gmc_term_missing_only"
+              type="checkbox"
+              class="form-check-input"
+              t-att-checked="state.filters.missingOnly"
+              t-on-change="(ev) => this.onFilterChange('missingOnly', ev.target.checked)"
+            />
+                        <label
+              class="form-check-label"
+              for="o_gmc_term_missing_only"
+            >Missing translations only</label>
+                    </div>
+                    <input
+            type="search"
+            class="form-control form-control-sm w-auto ms-auto"
+            placeholder="Search an English term"
+            t-att-value="state.filters.search"
+            t-on-input="(ev) => this.onSearch(ev.target.value)"
+          />
+                </div>
+                <div class="o_gmc_term_table px-3 pb-3">
+                    <table class="table table-sm table-hover align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th class="o_gmc_term_category">Category</th>
+                                <th class="o_gmc_term_english">English</th>
+                                <th
+                  t-foreach="state.languages"
+                  t-as="lang"
+                  t-key="lang.code"
+                  t-esc="lang.name"
+                />
+                                <th
+                  class="text-end"
+                  title="Consigned or sponsored children, and their projects, using the term"
+                >Used</th>
+                                <th />
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr t-if="!state.loading and !state.rows.length">
+                                <td
+                  t-att-colspan="state.languages.length + 4"
+                  class="text-center text-muted py-4"
+                >No term matches these filters.</td>
+                            </tr>
+                            <tr
+                t-foreach="state.rows"
+                t-as="row"
+                t-key="row.id"
+                t-att-class="{ o_gmc_term_reviewed: row.state === 'reviewed' }"
+              >
+                                <td
+                  class="o_gmc_term_category text-muted small"
+                  t-esc="row.category_label"
+                />
+                                <td class="o_gmc_term_english">
+                                    <span t-esc="row.english" />
+                                    <a
+                    t-if="row.can_open"
+                    href="#"
+                    class="ms-1 text-muted"
+                    title="Open the term"
+                    aria-label="Open the term"
+                    t-on-click.prevent="() => this.openTerm(row)"
+                  >
+                                        <i class="fa fa-external-link" />
+                                    </a>
+                                </td>
+                                <td
+                  t-foreach="state.languages"
+                  t-as="lang"
+                  t-key="lang.code"
+                >
+                                    <input
+                    type="text"
+                    class="form-control form-control-sm o_gmc_term_input"
+                    t-att-class="cellClass(row, lang.code)"
+                    t-att-data-lang="lang.code"
+                    t-att-value="row.translations[lang.code]"
+                    t-att-placeholder="row.english"
+                    t-on-change="(ev) => this.saveTranslation(row, lang.code, ev.target.value)"
+                    t-on-keydown="(ev) => this.onKeydown(ev, lang.code)"
+                  />
+                                </td>
+                                <td class="text-end" t-esc="row.usage_count" />
+                                <td class="text-end text-nowrap">
+                                    <button
+                    t-if="row.state === 'to_review'"
+                    type="button"
+                    class="btn btn-sm btn-outline-success"
+                    title="Validate the translations"
+                    aria-label="Validate the translations"
+                    t-on-click="() => this.validate([row])"
+                  >
+                                        <i class="fa fa-check" />
+                                    </button>
+                                    <button
+                    t-else=""
+                    type="button"
+                    class="btn btn-sm btn-link text-muted"
+                    title="Put back in review"
+                    aria-label="Put back in review"
+                    t-on-click="() => this.resetToReview(row)"
+                  >
+                                        <i class="fa fa-undo" />
+                                    </button>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </Layout>
+        </div>
+    </t>
+
+</templates>

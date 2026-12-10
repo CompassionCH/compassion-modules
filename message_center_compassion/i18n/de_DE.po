@@ -1254,9 +1254,8 @@ msgstr "Benutzer"
 
 #. module: message_center_compassion
 #: model_terms:ir.ui.view,arch_db:message_center_compassion.compassion_settings
-msgid "Users to notify when GMC terms are untranslated"
-msgstr ""
-"Benutzer, die benachrichtigt werden, wenn GMC-Begriffe nicht übersetzt sind"
+msgid "Users receiving every day the new GMC terms to review"
+msgstr "Benutzer, die täglich die neuen zu prüfenden GMC-Begriffe erhalten"
 
 #. module: message_center_compassion
 #: model:ir.model.fields,field_description:message_center_compassion.field_compassion_query_filter__value

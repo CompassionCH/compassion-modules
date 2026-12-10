@@ -219,6 +219,9 @@ class CompassionChild(models.Model):
     ##############
     description_en = fields.Html("English description", readonly=True)
 
+    gmc_term_review_count = fields.Integer(
+        "Terms to review", compute="_compute_gmc_term_review_count"
+    )
     description_left = fields.Html(compute="_compute_description")
     description_right = fields.Html(compute="_compute_description")
 
@@ -271,6 +274,11 @@ class CompassionChild(models.Model):
             child.description_right = (
                 False  # Could be used to split the description inside the childpack
             )
+
+    def _compute_gmc_term_review_count(self):
+        term_obj = self.env["compassion.gmc.term"]
+        for child in self:
+            child.gmc_term_review_count = term_obj._get_owner_review_count(child)
 
     def _compute_available(self):
         for child in self:
@@ -412,6 +420,7 @@ class CompassionChild(models.Model):
         """Called when receiving the answer of GetDetails message."""
         self.ensure_one()
         self.write(vals)
+        self._schedule_gmc_term_fetch()
         self.env["compassion.child.description"].create({"child_id": self.id})
         self.update_child_pictures()
         return True
@@ -440,6 +449,7 @@ class CompassionChild(models.Model):
             if child:
                 children += child
                 child.write(self.json_to_data(child_data))
+        children._schedule_gmc_term_fetch()
         children.update_child_pictures()
         return children.ids
 
@@ -496,8 +506,21 @@ class CompassionChild(models.Model):
         Contact GMC service in all installed languages in order to fetch all
         terms used in child description.
         """
-        self._fetch_translations(self.env.ref("child_compassion.beneficiaries_details"))
-        return {}
+        # The terms are shared and written with sudo: only their reviewers
+        # may ask GMC for them
+        term_obj = self.env["compassion.gmc.term"]
+        term_obj.check_access("write")
+        translated = self._fetch_gmc_term_translations()
+        return term_obj._get_fetch_notification(translated)
+
+    def _get_term_gmc_action(self):
+        return self.env.ref("child_compassion.beneficiaries_details")
+
+    def _get_term_job_channel(self):
+        return "root.child_compassion"
+
+    def _update_term_description(self):
+        self.update_child_descriptions()
 
     def update_child_descriptions(self):
         self.ensure_one()
@@ -506,6 +529,26 @@ class CompassionChild(models.Model):
                 "child_id": self.id,
             }
         )
+
+    def action_update_descriptions(self):
+        """Generate again the descriptions of the children and of their
+        projects, to show the translations of their terms.
+        :return: client action telling that the descriptions were updated
+        """
+        for child in self:
+            child._update_term_description()
+        for project in self.project_id:
+            project._update_term_description()
+        return {
+            "type": "ir.actions.client",
+            "tag": "display_notification",
+            "params": {
+                "message": _(
+                    "The descriptions of the child and its project were updated."
+                ),
+                "type": "success",
+            },
+        }
 
     ##########################################################################
     #                             VIEW CALLBACKS                             #

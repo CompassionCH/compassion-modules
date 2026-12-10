@@ -50,7 +50,7 @@
           >
                         <setting
               id="translation_setting"
-              help="Users to notify when GMC terms are untranslated"
+              help="Users receiving every day the new GMC terms to review"
             >
                             <field
                 name="translate_notify_ids"

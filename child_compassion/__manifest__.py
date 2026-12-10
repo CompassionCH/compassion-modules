@@ -29,7 +29,7 @@
 # pylint: disable=C8101
 {
     "name": "Compassion Children",
-    "version": "18.0.1.1.3",
+    "version": "18.0.1.2.0",
     "category": "Compassion",
     "author": "Compassion CH",
     "license": "AGPL-3",
@@ -63,6 +63,7 @@
         "views/compassion_reservation_view.xml",
         "views/field_office_disaster_alert_view.xml",
         "views/res_config_settings.xml",
+        "views/gmc_term_view.xml",
         "views/child_pictures_view.xml",
         "views/demand_planning.xml",
         "views/res_lang_compassion_view.xml",
@@ -110,7 +111,12 @@
         "views/print_childpicture_view.xml",
     ],
     "demo": [],
+    "assets": {
+        "web.assets_backend": [
+            "child_compassion/static/src/gmc_term_review/*",
+        ],
+    },
     "installable": True,
     "auto_install": False,
-    "post_init_hook": "load_mappings",
+    "post_init_hook": "post_init_hook",
 }
