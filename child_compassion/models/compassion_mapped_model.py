@@ -284,6 +284,7 @@ class MappedModel(models.AbstractModel):
                          (list of data)
         :param gmc_english_data: Received GMC data in English (list of data)
         :return: the translation, or None when GMC data doesn't have the term
+                 or when it can't be told which value translates it
         """
         field_path = field_name.split(".")
         field_mappings = gmc_action.mapping_id.json_spec_ids
@@ -300,33 +301,61 @@ class MappedModel(models.AbstractModel):
             else:
                 break
 
-        # Flatten the list of dictionaries in case the terms are spread into multiple
-        # fields
-        gmc_data = self._flatten_gmc_data(gmc_data)
-        gmc_english_data = self._flatten_gmc_data(gmc_english_data)
-        try:
-            translation_index = gmc_english_data.index(gmc_term)
-            return gmc_data[translation_index]
-        except (ValueError, IndexError):
-            _logger.info(
-                'English term "%s" not found in data received from GMC: %s',
-                gmc_term,
-                str(gmc_english_data),
+        translations = {
+            translation
+            for english, translation in self._pair_gmc_values(
+                gmc_english_data, gmc_data
             )
-            return None
+            if english == gmc_term
+        }
+        if len(translations) == 1:
+            return translations.pop()
+        _logger.info(
+            'No translation of the English term "%s" can be told apart in the '
+            "data received from GMC: %s",
+            gmc_term,
+            str(gmc_english_data),
+        )
+        return None
 
     @classmethod
-    def _flatten_gmc_data(cls, gmc_data):
-        """:return: list of the values found in nested lists and dicts"""
-        res = []
-        for item in gmc_data:
-            if isinstance(item, dict):
-                item = list(item.values())
-            if isinstance(item, list | tuple):
-                res.extend(cls._flatten_gmc_data(item))
-            else:
-                res.append(item)
-        return res
+    def _pair_gmc_values(cls, english_data, translated_data):
+        """
+        Pair the English values received from GMC with the values received
+        in another language, following the structure of the data: the values
+        of a same key go together, and the records of a list go together in
+        their order. GMC sorts a list of terms (the activities of a project...)
+        by its text in each language, so only a list of one term can be paired.
+
+        :return: list of (English value, translated value)
+        """
+        if isinstance(english_data, dict) and isinstance(translated_data, dict):
+            return [
+                pair
+                for key, english in english_data.items()
+                if key in translated_data
+                for pair in cls._pair_gmc_values(english, translated_data[key])
+            ]
+        if isinstance(english_data, list | tuple) and isinstance(
+            translated_data, list | tuple
+        ):
+            if len(english_data) != len(translated_data):
+                return []
+            records = all(isinstance(item, dict) for item in english_data)
+            if len(english_data) > 1 and not records:
+                return []
+            return [
+                pair
+                for english, translation in zip(
+                    english_data, translated_data, strict=True
+                )
+                for pair in cls._pair_gmc_values(english, translation)
+            ]
+        if isinstance(english_data, dict | list | tuple) or isinstance(
+            translated_data, dict | list | tuple
+        ):
+            return []
+        return [(english_data, translated_data)]
 
     def _filter_gmc_data(self, gmc_data, keys_to_keep):
         """

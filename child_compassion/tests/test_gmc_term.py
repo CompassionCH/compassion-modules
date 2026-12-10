@@ -90,16 +90,20 @@ class TestGmcTerm(TransactionCase):
     def _gmc_answer(self, url, method):
         """Child details answered by GMC, in English or in Spanish."""
         if "FinalLanguage=T3175 Spanish" in url:
-            hobbies = ["Volar cometas", "Malabares"]
+            hobbies = (["Volar cometas"], ["Malabares"])
         elif "FinalLanguage" in url:
             return {"code": 404, "content": {}}
         else:
-            hobbies = ["T3175 Kite flying", "T3175 Juggling"]
+            hobbies = (["T3175 Kite flying"], ["T3175 Juggling"])
         return {
             "code": 200,
             "content": {
                 "BeneficiaryResponseList": [
-                    {"Beneficiary_GlobalID": "T3175-G1", "ThingsILike": hobbies}
+                    {
+                        "Beneficiary_GlobalID": "T3175-G1",
+                        "ThingsILike": hobbies[0],
+                        "ThingsILikeToDoAge3Plus": hobbies[1],
+                    }
                 ]
             },
         }
@@ -132,6 +136,37 @@ class TestGmcTerm(TransactionCase):
         self.assertEqual(connector.return_value.send_message.call_count, 2)
         # The description is generated again with the new translation
         self.assertEqual(self.generate_description.call_count, 2)
+
+    @patch(CONNECTOR)
+    def test_terms_of_a_list_sorted_by_gmc_in_each_language_wait_for_review(
+        self, connector
+    ):
+        """GMC sorts a list of terms by its text in each language: the
+        position of a term doesn't give its translation."""
+        hobby_other = self.env["child.hobby"].create({"name": "T3175 Archery"})
+        self.child.hobby_ids = [(4, hobby_other.id)]
+
+        def gmc_answer(url, method):
+            if "FinalLanguage=T3175 Spanish" in url:
+                hobbies = ["Tiro con arco", "Volar cometas"]
+            elif "FinalLanguage" in url:
+                return {"code": 404, "content": {}}
+            else:
+                hobbies = ["T3175 Kite flying", "T3175 Archery"]
+            data = {"Beneficiary_GlobalID": "T3175-G1", "ThingsILike": hobbies}
+            return {"code": 200, "content": {"BeneficiaryResponseList": [data]}}
+
+        self.term_obj._sync_terms(self.child)
+        connector.return_value.send_message.side_effect = gmc_answer
+        self.child._fetch_gmc_term_translations()
+
+        for hobby in self.hobby_new | hobby_other:
+            self.assertEqual(
+                hobby.with_context(lang="es_ES").value,
+                hobby.with_context(lang="en_US").value,
+                hobby.name,
+            )
+            self.assertTrue(self._row(hobby).missing_translation, hobby.name)
 
     @patch(CONNECTOR)
     def test_term_is_fetched_from_gmc_only_once(self, connector):
