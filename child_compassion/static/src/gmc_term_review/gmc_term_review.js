@@ -57,6 +57,10 @@ export class GmcTermReview extends Component {
       { label: _t("Reviewed"), value: "reviewed" },
       { label: _t("All"), value: "all" },
     ];
+    // Translations being saved: the actions that read them wait for them
+    this.pendingSaves = new Set();
+    // Only the answer to the latest load is shown
+    this.loadSequence = 0;
     this.debouncedReload = useDebounced(() => this.reload(), 400);
     usePager(() => ({
       limit: this.state.limit,
@@ -75,8 +79,14 @@ export class GmcTermReview extends Component {
     return this.state.rows.filter((row) => row.state === "to_review");
   }
 
+  async waitForSaves() {
+    await Promise.allSettled([...this.pendingSaves]);
+  }
+
   async load() {
+    const sequence = ++this.loadSequence;
     this.state.loading = true;
+    await this.waitForSaves();
     const filters = this.state.filters;
     const data = await this.orm.call(TERM_MODEL, "get_review_data", [
       {
@@ -91,6 +101,9 @@ export class GmcTermReview extends Component {
         state: filters.state,
       },
     ]);
+    if (sequence !== this.loadSequence) {
+      return;
+    }
     Object.assign(this.state, {
       categories: data.categories,
       cellStatus: {},
@@ -134,17 +147,20 @@ export class GmcTermReview extends Component {
     }
     const key = `${row.id}-${lang}`;
     this.state.cellStatus[key] = "saving";
+    const saving = this.orm.call(TERM_MODEL, "set_translation", [
+      [row.id],
+      lang,
+      translation,
+    ]);
+    this.pendingSaves.add(saving);
     try {
-      const updated = await this.orm.call(TERM_MODEL, "set_translation", [
-        [row.id],
-        lang,
-        translation,
-      ]);
-      Object.assign(row, updated);
+      Object.assign(row, await saving);
       this.state.cellStatus[key] = "saved";
     } catch (error) {
       this.state.cellStatus[key] = "error";
       throw error;
+    } finally {
+      this.pendingSaves.delete(saving);
     }
   }
 
@@ -173,6 +189,7 @@ export class GmcTermReview extends Component {
     if (!toValidate.length) {
       return;
     }
+    await this.waitForSaves();
     await this.orm.call(TERM_MODEL, "action_validate", [
       toValidate.map((row) => row.id),
     ]);
@@ -191,6 +208,7 @@ export class GmcTermReview extends Component {
   async fetchFromGmc() {
     this.state.fetching = true;
     try {
+      await this.waitForSaves();
       const action = await this.orm.call(
         this.owner.model,
         "fetch_translations",
@@ -208,6 +226,7 @@ export class GmcTermReview extends Component {
   async updateDescriptions() {
     this.state.updatingDescription = true;
     try {
+      await this.waitForSaves();
       const action = await this.orm.call(
         this.owner.model,
         "action_update_descriptions",
