@@ -169,6 +169,31 @@ class TestGmcTerm(TransactionCase):
             self.assertTrue(self._row(hobby).missing_translation, hobby.name)
 
     @patch(CONNECTOR)
+    def test_term_is_fetched_again_until_every_language_answered(self, connector):
+        self.env["res.lang"]._activate_lang("fr_FR")
+        self.env["res.lang.compassion"].create(
+            {
+                "name": "T3175 French",
+                "code_iso": "t3175f",
+                "translatable": True,
+                "lang_id": self.env.ref("base.lang_fr").id,
+            }
+        )
+        # GMC answers in Spanish but fails in French
+        with self.assertLogs(
+            "odoo.addons.child_compassion.models.compassion_mapped_model",
+            level="WARNING",
+        ):
+            self._receive_details(connector)
+
+        self.assertEqual(
+            self.hobby_new.with_context(lang="es_ES").value, "Volar cometas"
+        )
+        row = self._row(self.hobby_new)
+        self.assertTrue(row.missing_translation)
+        self.assertFalse(row.gmc_fetch_done)
+
+    @patch(CONNECTOR)
     def test_term_is_fetched_from_gmc_only_once(self, connector):
         self._receive_details(connector)
         # GMC can't translate the new term: it stays missing for the reviewers

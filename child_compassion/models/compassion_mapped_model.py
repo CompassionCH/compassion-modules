@@ -94,7 +94,8 @@ class MappedModel(models.AbstractModel):
         self.ensure_one()
         service_url = self._get_service_url(gmc_action)
         english_data = None
-        answered = False
+        # The terms are fetched again later until every language answered
+        all_answered = bool(languages)
         translated_keys = set()
         for lang in languages:
             gmc_result = onramp.send_message(
@@ -102,6 +103,7 @@ class MappedModel(models.AbstractModel):
             )
             if gmc_result.get("code") != 200:
                 _logger.warning("Language not available at GMC: %s", lang.name)
+                all_answered = False
                 continue
             if english_data is None:
                 english_result = onramp.send_message(service_url, "GET")
@@ -110,16 +112,16 @@ class MappedModel(models.AbstractModel):
                         "English data not available at GMC for %s",
                         self.display_name,
                     )
+                    all_answered = False
                     break
                 english_data = self._unwrap_gmc_data(english_result, gmc_action)
-            answered = True
             translated_keys |= self._apply_gmc_translations(
                 lang.lang_id.code,
                 gmc_action,
                 self._unwrap_gmc_data(gmc_result, gmc_action),
                 english_data,
             )
-        if answered:
+        if all_answered:
             self.env["compassion.gmc.term"].sudo()._sync_terms(self).write(
                 {"gmc_fetch_done": True}
             )
