@@ -385,18 +385,22 @@ other related objects…</p>
 <li><a class="reference internal" href="#configuration-menu" id="toc-entry-3">Configuration menu</a></li>
 <li><a class="reference internal" href="#odoo-conf-file" id="toc-entry-4">Odoo.conf file</a></li>
 <li><a class="reference internal" href="#demand-planning" id="toc-entry-5">Demand planning</a></li>
+<li><a class="reference internal" href="#gmc-terms" id="toc-entry-6">GMC terms</a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#usage" id="toc-entry-6">Usage</a></li>
-<li><a class="reference internal" href="#changelog" id="toc-entry-7">Changelog</a><ul>
-<li><a class="reference internal" href="#section-1" id="toc-entry-8">14.0.1.4.0</a></li>
+<li><a class="reference internal" href="#usage" id="toc-entry-7">Usage</a><ul>
+<li><a class="reference internal" href="#translate-the-terms-received-from-gmc" id="toc-entry-8">Translate the terms received from GMC</a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#bug-tracker" id="toc-entry-9">Bug Tracker</a></li>
-<li><a class="reference internal" href="#credits" id="toc-entry-10">Credits</a><ul>
-<li><a class="reference internal" href="#authors" id="toc-entry-11">Authors</a></li>
-<li><a class="reference internal" href="#contributors" id="toc-entry-12">Contributors</a></li>
-<li><a class="reference internal" href="#maintainers" id="toc-entry-13">Maintainers</a></li>
+<li><a class="reference internal" href="#changelog" id="toc-entry-9">Changelog</a><ul>
+<li><a class="reference internal" href="#section-1" id="toc-entry-10">14.0.1.4.0</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#bug-tracker" id="toc-entry-11">Bug Tracker</a></li>
+<li><a class="reference internal" href="#credits" id="toc-entry-12">Credits</a><ul>
+<li><a class="reference internal" href="#authors" id="toc-entry-13">Authors</a></li>
+<li><a class="reference internal" href="#contributors" id="toc-entry-14">Contributors</a></li>
+<li><a class="reference internal" href="#maintainers" id="toc-entry-15">Maintainers</a></li>
 </ul>
 </li>
 </ul>
@@ -436,14 +440,49 @@ resupply quantities by setting the following keys:</p>
 <li>child_compassion.default_resupply</li>
 </ul>
 </div>
+<div class="section" id="gmc-terms">
+<h2><a class="toc-backref" href="#toc-entry-6">GMC terms</a></h2>
+<ul class="simple">
+<li>In Sponsorship/Configuration/General Settings, fill in “Translate
+missing GMC values” with the users who review the translations of the
+terms received from GMC. They receive every day the list of the new
+terms to review.</li>
+<li>The terms are translated in the Compassion languages marked as
+translatable whose Odoo language is active.</li>
+</ul>
+</div>
 </div>
 <div class="section" id="usage">
-<h1><a class="toc-backref" href="#toc-entry-6">Usage</a></h1>
+<h1><a class="toc-backref" href="#toc-entry-7">Usage</a></h1>
+<div class="section" id="translate-the-terms-received-from-gmc">
+<h2><a class="toc-backref" href="#toc-entry-8">Translate the terms received from GMC</a></h2>
+<p>The child and project dossiers use terms received from GMC (hobbies,
+household duties, church activities, education level…). When a child
+or a project brings a new term, Odoo asks GMC for its translations in a
+background job and puts the term in review.</p>
+<ul class="simple">
+<li>Open Sponsorship/Configuration/GMC Terms to see the terms to review,
+with one column per language. Missing translations are highlighted. A
+translation is saved when leaving its cell; Enter goes to the next
+term. Validate a term once its translations are correct.</li>
+<li>The “Terms to review” button of a child or a project shows only the
+terms of its dossier, with a button to fetch their translations from
+GMC again. From a child, “Update child description” generates again
+the descriptions of the child and of its project with the current
+translations: the descriptions don’t change when a term is edited.</li>
+<li>The translations entered by users are kept: GMC only fills the
+translations that are missing.</li>
+<li>GMC doesn’t translate a term that it sends in a list with other terms
+(the activities of a project…): GMC sorts such a list by its text in
+each language, so the translation of each term can’t be told apart.
+These terms wait for a translation from a reviewer.</li>
+</ul>
+</div>
 </div>
 <div class="section" id="changelog">
-<h1><a class="toc-backref" href="#toc-entry-7">Changelog</a></h1>
+<h1><a class="toc-backref" href="#toc-entry-9">Changelog</a></h1>
 <div class="section" id="section-1">
-<h2><a class="toc-backref" href="#toc-entry-8">14.0.1.4.0</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-10">14.0.1.4.0</a></h2>
 <ul class="simple">
 <li>ADD World Bank Data API fields in the Field Offices for fetching
 country statistics.</li>
@@ -451,7 +490,7 @@ country statistics.</li>
 </div>
 </div>
 <div class="section" id="bug-tracker">
-<h1><a class="toc-backref" href="#toc-entry-9">Bug Tracker</a></h1>
+<h1><a class="toc-backref" href="#toc-entry-11">Bug Tracker</a></h1>
 <p>Bugs are tracked on <a class="reference external" href="https://github.com/CompassionCH/compassion-modules/issues">GitHub Issues</a>.
 In case of trouble, please check there if your issue has already been reported.
 If you spotted it first, help us to smash it by providing a detailed and welcomed
@@ -459,15 +498,15 @@ If you spotted it first, help us to smash it by providing a detailed and welcome
 <p>Do not contact contributors directly about support or help with technical issues.</p>
 </div>
 <div class="section" id="credits">
-<h1><a class="toc-backref" href="#toc-entry-10">Credits</a></h1>
+<h1><a class="toc-backref" href="#toc-entry-12">Credits</a></h1>
 <div class="section" id="authors">
-<h2><a class="toc-backref" href="#toc-entry-11">Authors</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-13">Authors</a></h2>
 <ul class="simple">
 <li>Compassion CH</li>
 </ul>
 </div>
 <div class="section" id="contributors">
-<h2><a class="toc-backref" href="#toc-entry-12">Contributors</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-14">Contributors</a></h2>
 <ul class="simple">
 <li>Emanuel Cino &lt;<a class="reference external" href="mailto:ecino&#64;compassion.ch">ecino&#64;compassion.ch</a>&gt;</li>
 <li>Cyril Sester &lt;<a class="reference external" href="mailto:cyril.sester&#64;outlook.com">cyril.sester&#64;outlook.com</a>&gt;</li>
@@ -476,7 +515,7 @@ If you spotted it first, help us to smash it by providing a detailed and welcome
 </ul>
 </div>
 <div class="section" id="maintainers">
-<h2><a class="toc-backref" href="#toc-entry-13">Maintainers</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-15">Maintainers</a></h2>
 <p>This module is part of the <a class="reference external" href="https://github.com/CompassionCH/compassion-modules/tree/18.0/child_compassion">CompassionCH/compassion-modules</a> project on GitHub.</p>
 <p>You are welcome to contribute.</p>
 </div>

@@ -30,3 +30,9 @@ def load_mappings(env):
         "reservation_project.json",
     ]
     load_mapping_files(env, path, files)
+
+
+def post_init_hook(env):
+    load_mappings(env)
+    env["compassion.gmc.term"]._sync_all_terms(initial=True)
+    env["compassion.gmc.term"]._mark_all_terms_as_sent()

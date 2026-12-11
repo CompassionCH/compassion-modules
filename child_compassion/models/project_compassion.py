@@ -412,6 +412,9 @@ class CompassionProject(models.Model):
     # Project Descriptions
     ######################
     description_en = fields.Html("English description", readonly=True)
+    gmc_term_review_count = fields.Integer(
+        "Terms to review", compute="_compute_gmc_term_review_count"
+    )
     description_left = fields.Html(compute="_compute_description")
     description_right = fields.Html(compute="_compute_description")
 
@@ -475,6 +478,11 @@ class CompassionProject(models.Model):
             description = getattr(project, lang_map.get(lang), "")
             project.description_right = description
             project.description_left = False
+
+    def _compute_gmc_term_review_count(self):
+        term_obj = self.env["compassion.gmc.term"]
+        for project in self:
+            project.gmc_term_review_count = term_obj._get_owner_review_count(project)
 
     @api.depends("fcp_id")
     def _compute_field_office(self):
@@ -732,6 +740,7 @@ class CompassionProject(models.Model):
         self.ensure_one()
         vals["last_update_date"] = fields.Date.today()
         self.write(vals)
+        self._schedule_gmc_term_fetch()
         self.env["compassion.project.description"].create({"project_id": self.id})
         return True
 
@@ -748,6 +757,7 @@ class CompassionProject(models.Model):
                 project.write(vals)
             else:
                 projects += self.create(vals)
+        projects._schedule_gmc_term_fetch()
         return projects.ids
 
     def json_to_data(self, json, mapping_name=None):
@@ -770,10 +780,23 @@ class CompassionProject(models.Model):
     def fetch_translations(self):
         """
         Contact GMC service in all installed languages in order to fetch all terms
-        used in child description.
+        used in project description.
         """
-        self._fetch_translations(self.env.ref("child_compassion.icp_details"))
-        return {}
+        # The terms are shared and written with sudo: only their reviewers
+        # may ask GMC for them
+        term_obj = self.env["compassion.gmc.term"]
+        term_obj.check_access("write")
+        translated = self._fetch_gmc_term_translations()
+        return term_obj._get_fetch_notification(translated)
+
+    def _get_term_gmc_action(self):
+        return self.env.ref("child_compassion.icp_details")
+
+    def _get_term_job_channel(self):
+        return "root.fcp_compassion"
+
+    def _update_term_description(self):
+        self.env["compassion.project.description"].create({"project_id": self.id})
 
     ##########################################################################
     #                             VIEW CALLBACKS                             #

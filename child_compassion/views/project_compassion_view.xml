@@ -38,6 +38,18 @@
               icon="fa-external-link"
               class="oe_stat_button"
             />
+                        <button
+              name="action_open_gmc_terms"
+              type="object"
+              icon="fa-language"
+              class="oe_stat_button"
+            >
+                            <field
+                name="gmc_term_review_count"
+                widget="statinfo"
+                string="Terms to review"
+              />
+                        </button>
                     </div>
                     <div class="oe_title">
                         <label for="name" class="oe_edit_only" />

@@ -58,6 +58,18 @@
               class="oe_stat_button"
               context="{'queue_job__no_delay': True}"
             />
+                        <button
+              name="action_open_gmc_terms"
+              type="object"
+              icon="fa-language"
+              class="oe_stat_button"
+            >
+                            <field
+                name="gmc_term_review_count"
+                widget="statinfo"
+                string="Terms to review"
+              />
+                        </button>
                     </div>
                     <div class="row">
                         <div class="col-2">
