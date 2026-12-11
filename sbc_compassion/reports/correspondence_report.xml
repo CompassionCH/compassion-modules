@@ -177,5 +177,8 @@
     t-out="'%s - %s - %s - %s' % (child.global_id, child.preferred_name, child.gender, child.age)"
   />
     </div>
+    <div style="text-align: right; margin-right: 30mm;" t-if="child.local_id">
+        <span t-out="child.local_id" />
+    </div>
 </template>
 </odoo>
