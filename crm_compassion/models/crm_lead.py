@@ -54,6 +54,15 @@ class CrmLead(models.Model):
 
     @api.onchange("partner_id")
     def _onchange_partner_id_salesperson(self):
+        # Only on a new opportunity whose responsible is still the default
+        # (the creator): a responsible given by the context or chosen in the
+        # form is kept. The context can't be checked here: the onchange puts
+        # the current values of the form in it as defaults.
+        if self._origin.id or self.user_id not in (
+            self.env.user,
+            self.env["res.users"],
+        ):
+            return
         salesperson = self._partner_salesperson(self.partner_id)
         if salesperson:
             self.user_id = salesperson

@@ -84,3 +84,33 @@ class TestLeadSalesperson(TransactionCase):
             .create({"name": "Pledge", "partner_id": self.donor.id})
         )
         self.assertEqual(lead.user_id, self.own_documents_user)
+
+    def test_form_keeps_a_chosen_responsible(self):
+        form = Form(self.env["crm.lead"].with_user(self.creator))
+        form.name = "Pledge"
+        form.user_id = self.own_documents_user
+        form.partner_id = self.donor
+        lead = form.save()
+        self.assertEqual(lead.user_id, self.own_documents_user)
+        self.assertFalse(self._assignment_notifications(lead))
+
+    def test_form_keeps_the_responsible_of_the_context(self):
+        form = Form(
+            self.env["crm.lead"]
+            .with_user(self.creator)
+            .with_context(default_user_id=self.own_documents_user.id)
+        )
+        form.name = "Pledge"
+        form.partner_id = self.donor
+        lead = form.save()
+        self.assertEqual(lead.user_id, self.own_documents_user)
+
+    def test_form_keeps_the_responsible_of_an_existing_opportunity(self):
+        lead = (
+            self.env["crm.lead"]
+            .with_user(self.creator)
+            .create({"name": "Pledge", "user_id": self.creator.id})
+        )
+        with Form(lead.with_user(self.creator)) as form:
+            form.partner_id = self.donor
+        self.assertEqual(lead.user_id, self.creator)
