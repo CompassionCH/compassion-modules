@@ -24,6 +24,40 @@ class CrmLead(models.Model):
     )
     event_ids = fields.Many2many("crm.event.compassion", string="Events")
 
+    @api.model
+    def _partner_salesperson(self, partner):
+        """The Salesperson of the partner (or of its company), who owns the
+        relationship, if they can still work in Odoo."""
+        salesperson = partner.user_id or partner.commercial_partner_id.user_id
+        # A user with access to their own documents only can't create an
+        # opportunity for someone else.
+        can_assign = salesperson == self.env.user or self.env.user.has_group(
+            "sales_team.group_sale_salesman_all_leads"
+        )
+        if salesperson.active and not salesperson.share and can_assign:
+            return salesperson
+        return self.env["res.users"]
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        # The Salesperson of the partner is responsible for its opportunities:
+        # Odoo notifies them when someone else creates one.
+        if "default_user_id" not in self.env.context:
+            for vals in vals_list:
+                if vals.get("partner_id") and "user_id" not in vals:
+                    salesperson = self._partner_salesperson(
+                        self.env["res.partner"].browse(vals["partner_id"])
+                    )
+                    if salesperson:
+                        vals["user_id"] = salesperson.id
+        return super().create(vals_list)
+
+    @api.onchange("partner_id")
+    def _onchange_partner_id_salesperson(self):
+        salesperson = self._partner_salesperson(self.partner_id)
+        if salesperson:
+            self.user_id = salesperson
+
     def create_event(self):
         self.ensure_one()
         # Open the create form...
