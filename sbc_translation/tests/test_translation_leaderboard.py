@@ -31,7 +31,9 @@ class TestTranslationLeaderboard(TransactionCase):
         cls.env = cls.env(
             context=dict(cls.env.context, no_upsert=True, tracking_disable=True)
         )
-        partner = cls.env["res.partner"].create({"name": "Leaderboard Sponsor"})
+        partner = cls.env["res.partner"].create(
+            {"name": "Leaderboard Sponsor", "country_id": cls.env.ref("base.ch").id}
+        )
         # A letter needs a sponsorship. The child is not needed here.
         cls.sponsorship = cls.env["recurring.contract"].create(
             {"partner_id": partner.id, "type": "O"}
@@ -244,9 +246,15 @@ class TestTranslationLeaderboard(TransactionCase):
     # ------------------------------------------------------------------
     @freeze_time("2031-04-01 10:00:00")
     def test_translator_cannot_edit_a_leaderboard(self):
+        # The write right alone: the record rule must not hide a missing ACL
+        self.assertFalse(
+            self.Leaderboard.with_user(self.anna).check_access_rights(
+                "write", raise_exception=False
+            )
+        )
         # A scheduled board, the only kind a manager may edit: the refusal
-        # comes from the access rights (ACL and record rule), not from the
-        # lifecycle guard of write().
+        # comes from the access rights (here the read rule first), not from
+        # the lifecycle guard of write().
         badge = self._campaign_badge("2031-05-01", "2031-05-07")
         board = self.Leaderboard.with_user(self.manager).create(
             {"campaign_id": badge.id}
