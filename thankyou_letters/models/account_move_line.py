@@ -100,6 +100,19 @@ class AccountInvoiceLine(models.Model):
             return "Donation lines deleted since the job was queued"
         return lines.generate_thank_you()
 
+    def _get_thankyou_signer(self, partner, thankyou_config):
+        """The Salesperson of the donor signs the thank you: they own the
+        relationship. Without one, the event responsible (given in the context)
+        signs, then the thanker of the thank you configuration.
+        """
+        salesperson = partner.user_id or partner.commercial_partner_id.user_id
+        if salesperson.active and not salesperson.share:
+            return salesperson
+        return (
+            self.env["res.users"].browse(self.env.context.get("default_user_id"))
+            or thankyou_config.user_id
+        )
+
     def generate_thank_you(self):
         """Creates a thankyou letter communication.
         Must be called only on a single partner at a time.
@@ -201,8 +214,7 @@ class AccountInvoiceLine(models.Model):
                 "need_call": thankyou_config.need_call
                 or communication_config.need_call,
                 "print_subject": False,
-                "user_id": self.env.context.get("default_user_id")
-                or thankyou_config.user_id.id,
+                "user_id": self._get_thankyou_signer(partner, thankyou_config).id,
                 "send_mode": send_mode,
                 "auto_send": auto_mode,
             }

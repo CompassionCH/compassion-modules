@@ -14,4 +14,5 @@ from . import (
     test_thankyou_line_partner,
     test_thankyou_letters,
     test_thankyou_mixed_config,
+    test_thankyou_signer,
 )

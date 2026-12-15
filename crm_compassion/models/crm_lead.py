@@ -23,6 +23,61 @@ class CrmLead(models.Model):
         store=True,
     )
     event_ids = fields.Many2many("crm.event.compassion", string="Events")
+    # The responsible the form took from the donor, so that changing the
+    # donor again can replace it (only kept in the form, not stored).
+    salesperson_from_partner_id = fields.Many2one("res.users", store=False)
+
+    @api.model
+    def _partner_salesperson(self, partner):
+        """The Salesperson of the partner (or of its company), who owns the
+        relationship, if they can still work in Odoo."""
+        salesperson = partner.user_id or partner.commercial_partner_id.user_id
+        # A user with access to their own documents only can't create an
+        # opportunity for someone else.
+        can_assign = salesperson == self.env.user or self.env.user.has_group(
+            "sales_team.group_sale_salesman_all_leads"
+        )
+        if salesperson.active and not salesperson.share and can_assign:
+            return salesperson
+        return self.env["res.users"]
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        # The Salesperson of the partner is responsible for its opportunities:
+        # Odoo notifies them when someone else creates one.
+        if "default_user_id" not in self.env.context:
+            for vals in vals_list:
+                if vals.get("partner_id") and "user_id" not in vals:
+                    salesperson = self._partner_salesperson(
+                        self.env["res.partner"].browse(vals["partner_id"])
+                    )
+                    if salesperson:
+                        vals["user_id"] = salesperson.id
+        return super().create(vals_list)
+
+    @api.onchange("partner_id")
+    def _onchange_partner_id_salesperson(self):
+        # Only on a new opportunity whose responsible was not chosen: still
+        # the default (the creator, or empty) or taken from the previous
+        # donor. A responsible given by the context or chosen in the form is
+        # kept. The context can't be checked here: the onchange puts the
+        # current values of the form in it as defaults.
+        if self._origin.id or self.user_id not in (
+            self.env.user,
+            self.env["res.users"],
+            self.salesperson_from_partner_id,
+        ):
+            return
+        salesperson = self._partner_salesperson(self.partner_id)
+        if salesperson:
+            self.user_id = salesperson
+        elif (
+            self.salesperson_from_partner_id
+            and self.user_id == self.salesperson_from_partner_id
+        ):
+            # The new donor has no Salesperson: back to the default
+            self.user_id = self.env.user
+        self.salesperson_from_partner_id = salesperson
 
     def create_event(self):
         self.ensure_one()
