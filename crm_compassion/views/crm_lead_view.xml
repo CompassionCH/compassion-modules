@@ -14,6 +14,9 @@
             <xpath expr="//field[@name='user_id']" position="attributes">
                 <attribute name="widget">many2one</attribute>
             </xpath>
+            <xpath expr="//field[@name='user_id']" position="after">
+                <field name="salesperson_from_partner_id" invisible="1" />
+            </xpath>
             <label for="expected_revenue" position="before">
                 <label for="planned_sponsorships" /><h2><field
             name="planned_sponsorships"

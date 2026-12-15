@@ -23,6 +23,9 @@ class CrmLead(models.Model):
         store=True,
     )
     event_ids = fields.Many2many("crm.event.compassion", string="Events")
+    # The responsible the form took from the donor, so that changing the
+    # donor again can replace it (only kept in the form, not stored).
+    salesperson_from_partner_id = fields.Many2one("res.users", store=False)
 
     @api.model
     def _partner_salesperson(self, partner):
@@ -54,18 +57,24 @@ class CrmLead(models.Model):
 
     @api.onchange("partner_id")
     def _onchange_partner_id_salesperson(self):
-        # Only on a new opportunity whose responsible is still the default
-        # (the creator): a responsible given by the context or chosen in the
-        # form is kept. The context can't be checked here: the onchange puts
-        # the current values of the form in it as defaults.
+        # Only on a new opportunity whose responsible was not chosen: still
+        # the default (the creator, or empty) or taken from the previous
+        # donor. A responsible given by the context or chosen in the form is
+        # kept. The context can't be checked here: the onchange puts the
+        # current values of the form in it as defaults.
         if self._origin.id or self.user_id not in (
             self.env.user,
             self.env["res.users"],
+            self.salesperson_from_partner_id,
         ):
             return
         salesperson = self._partner_salesperson(self.partner_id)
         if salesperson:
             self.user_id = salesperson
+        elif self.user_id == self.salesperson_from_partner_id:
+            # The new donor has no Salesperson: back to the default
+            self.user_id = self.env.user
+        self.salesperson_from_partner_id = salesperson
 
     def create_event(self):
         self.ensure_one()

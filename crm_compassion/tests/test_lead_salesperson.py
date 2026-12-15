@@ -114,3 +114,39 @@ class TestLeadSalesperson(TransactionCase):
         with Form(lead.with_user(self.creator)) as form:
             form.partner_id = self.donor
         self.assertEqual(lead.user_id, self.creator)
+
+    def test_form_changing_the_donor_changes_the_salesperson(self):
+        other_salesperson = new_test_user(
+            self.env, "other_rel_manager", groups="sales_team.group_sale_salesman"
+        )
+        other_donor = self.env["res.partner"].create(
+            {"name": "Other donor", "user_id": other_salesperson.id}
+        )
+        form = Form(self.env["crm.lead"].with_user(self.creator))
+        form.name = "Pledge"
+        form.partner_id = self.donor
+        self.assertEqual(form.user_id, self.salesperson)
+        form.partner_id = other_donor
+        lead = form.save()
+        self.assertEqual(lead.user_id, other_salesperson)
+
+    def test_form_changing_to_a_donor_without_salesperson(self):
+        donor = self.env["res.partner"].create({"name": "Donor without manager"})
+        form = Form(self.env["crm.lead"].with_user(self.creator))
+        form.name = "Pledge"
+        form.partner_id = self.donor
+        form.partner_id = donor
+        lead = form.save()
+        self.assertEqual(lead.user_id, self.creator)
+
+    def test_form_keeps_a_responsible_chosen_after_the_donor(self):
+        other_donor = self.env["res.partner"].create(
+            {"name": "Other donor", "user_id": self.creator.id}
+        )
+        form = Form(self.env["crm.lead"].with_user(self.creator))
+        form.name = "Pledge"
+        form.partner_id = self.donor
+        form.user_id = self.own_documents_user
+        form.partner_id = other_donor
+        lead = form.save()
+        self.assertEqual(lead.user_id, self.own_documents_user)
