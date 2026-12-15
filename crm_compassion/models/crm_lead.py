@@ -71,7 +71,10 @@ class CrmLead(models.Model):
         salesperson = self._partner_salesperson(self.partner_id)
         if salesperson:
             self.user_id = salesperson
-        elif self.user_id == self.salesperson_from_partner_id:
+        elif (
+            self.salesperson_from_partner_id
+            and self.user_id == self.salesperson_from_partner_id
+        ):
             # The new donor has no Salesperson: back to the default
             self.user_id = self.env.user
         self.salesperson_from_partner_id = salesperson

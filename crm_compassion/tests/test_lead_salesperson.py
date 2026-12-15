@@ -150,3 +150,12 @@ class TestLeadSalesperson(TransactionCase):
         form.partner_id = other_donor
         lead = form.save()
         self.assertEqual(lead.user_id, self.own_documents_user)
+
+    def test_form_keeps_an_empty_responsible(self):
+        donor = self.env["res.partner"].create({"name": "Donor without manager"})
+        form = Form(self.env["crm.lead"].with_user(self.creator))
+        form.name = "Pledge"
+        form.user_id = self.env["res.users"]
+        form.partner_id = donor
+        lead = form.save()
+        self.assertFalse(lead.user_id)
