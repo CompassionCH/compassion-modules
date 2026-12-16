@@ -9,3 +9,4 @@
 ##############################################################################
 
 from . import test_tracking
+from . import test_child_image
