@@ -14,3 +14,5 @@ from . import test_correspondence_template
 from . import test_compassion_moment
 from . import test_pdf_repair
 from . import test_correspondence_report
+from . import test_generator_access
+from . import test_letter_avatar

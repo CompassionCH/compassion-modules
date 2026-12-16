@@ -14,7 +14,7 @@ access_import_letter_config,Access on import_letter_config,model_import_letter_c
 access_import_letters_line,Access on import_letters_line,model_import_letter_line,child_compassion.group_sponsorship,1,1,1,1
 access_correspondence_text_box,Access on correspondence_text_box,model_correspondence_text_box,child_compassion.group_sponsorship,1,1,1,1
 access_correspondence_s2b_generator,Full access on correspondence generator,model_correspondence_s2b_generator,child_compassion.group_sponsorship,1,1,1,1
-read_access_generator,Read access for template generation,model_correspondence_s2b_generator,,1,0,0,0
+read_access_generator,Read access for template generation,model_correspondence_s2b_generator,base.group_user,1,0,0,0
 read_access_last_writing_report,Read access for last writing report,model_correspondence_last_writing_report,child_compassion.group_sponsorship,1,0,0,0
 read_access_template,Read access for template,model_correspondence_template,base.group_public,1,0,0,0
 access_correspondence_template_portal,Read only access on correspondence_template,model_correspondence_template,base.group_portal,1,0,0,0
