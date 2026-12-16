@@ -193,6 +193,19 @@ class _HtmlElements(HTMLParser):
         return result
 
 
+def _quote_spans(elements):
+    """Start and end of the quoted messages (blockquote) of a parsed text."""
+    return [
+        (start, end)
+        for tag, start, end, _p, _t in elements.elements
+        if tag == "blockquote"
+    ]
+
+
+def _in_quote(position, quotes):
+    return any(start <= position < end for start, end in quotes)
+
+
 def _find_signature(body, signature):
     """Return the start and end in body of the last copy of signature, found
     by its tags and text: the text editor rewrites the HTML (styles,
@@ -207,7 +220,8 @@ def _find_signature(body, signature):
     sig_tags = [tag for tag, _start, _end, _text in sig_elements]
     size = len(sig_elements)
     found = []
-    for siblings in _HtmlElements(body).children().values():
+    elements = _HtmlElements(body)
+    for siblings in elements.children().values():
         for first in range(len(siblings) - size + 1):
             run = siblings[first : first + size]
             if [el[0] for el in run] != sig_tags or [el[3] for el in run] != sig_texts:
@@ -219,11 +233,14 @@ def _find_signature(body, signature):
             ):
                 found.append((run[0][1], run[-1][2]))
     # A signature can be nested in a copy of itself (e.g. tables): keep the
-    # outermost copies, and of them the last one.
+    # outermost copies, and of them the last one. Copies in a quoted message
+    # are not the sender's signature.
+    quotes = _quote_spans(elements)
     outermost = [
         span
         for span in found
         if not any(o[0] <= span[0] and span[1] <= o[1] and o != span for o in found)
+        and not _in_quote(span[0], quotes)
     ]
     return max(outermost) if outermost else None
 
@@ -240,8 +257,13 @@ def replace_signature(body, old_sig, new_sig):
     if span:
         return body[: span[0]] + new_sig + body[span[1] :]
     # Signature with text outside elements: only found as it is
-    head, found, tail = body.rpartition(old_sig)
-    return head + new_sig + tail if found else body
+    quotes = _quote_spans(_HtmlElements(body))
+    start = body.rfind(old_sig)
+    while start >= 0 and _in_quote(start, quotes):
+        start = body.rfind(old_sig, 0, start)
+    if start < 0:
+        return body
+    return body[:start] + new_sig + body[start + len(old_sig) :]
 
 
 class CommunicationJob(models.Model):

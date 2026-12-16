@@ -88,6 +88,16 @@ class TestSenderSignature(TransactionCase):
         edited = '<p style="margin: 0px;">Alice</p>'
         self.assertEqual(replace_signature(quoted + edited, old, new), quoted + new)
 
+    def test_quoted_signature_is_kept(self):
+        """A signature removed by hand stays removed: the copy in a quoted
+        message is not replaced."""
+        new = "<p>Bruno</p>"
+        quoted = "<p>Hello</p><blockquote><p>Alice</p></blockquote><p>Text</p>"
+        self.assertEqual(replace_signature(quoted, "<p>Alice</p>", new), quoted)
+        # Also for a signature only found as it is
+        quoted = "<p>Hello</p><blockquote>Alice <b>S</b></blockquote><p>Text</p>"
+        self.assertEqual(replace_signature(quoted, "Alice <b>S</b>", new), quoted)
+
     def test_signature_rewritten_by_editor_is_found_by_text(self):
         """The editor rewrites the HTML of the signature as soon as the text
         is edited: it is found by its text, and only the signature is
