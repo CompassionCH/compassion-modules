@@ -208,7 +208,9 @@ class CompassionChild(models.Model):
     )
     household_id = fields.Many2one("compassion.household", "Household", readonly=True)
     portrait = fields.Image(compute="_compute_portrait")
-    avatar_128 = fields.Image(related="portrait", max_width=128, max_height=128)
+    avatar_128 = fields.Image(
+        related="portrait", compute_sudo=False, max_width=128, max_height=128
+    )
     fullshot = fields.Image(compute="_compute_fullshot")
     child_disaster_impact_ids = fields.One2many(
         "child.disaster.impact", "child_id", "Child Disaster Impact", readonly=True
@@ -284,21 +286,23 @@ class CompassionChild(models.Model):
         for child in self:
             child.is_available = child.state in self._available_states()
 
-    @api.depends("pictures_ids")
+    def _profile_picture(self):
+        """Staff see the child on related records even without child access."""
+        self.ensure_one()
+        child = self if self.env.user.share else self.sudo()
+        return child.pictures_ids.sorted()[:1]
+
+    @api.depends_context("uid")
+    @api.depends("pictures_ids.date", "pictures_ids.headshot")
     def _compute_portrait(self):
         for child in self:
-            if child.pictures_ids:
-                child.portrait = child.pictures_ids.sorted()[:1].headshot
-            else:
-                child.portrait = False
+            child.portrait = child._profile_picture().headshot
 
-    @api.depends("pictures_ids")
+    @api.depends_context("uid")
+    @api.depends("pictures_ids.date", "pictures_ids.fullshot")
     def _compute_fullshot(self):
         for child in self:
-            if child.pictures_ids:
-                child.fullshot = child.pictures_ids.sorted()[:1].fullshot
-            else:
-                child.fullshot = False
+            child.fullshot = child._profile_picture().fullshot
 
     @api.depends_context("qr_utm_medium", "qr_utm_source", "qr_utm_campaign")
     def _compute_qr_code(self):

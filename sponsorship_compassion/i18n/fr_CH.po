@@ -1793,6 +1793,12 @@ msgstr ""
 #. module: sponsorship_compassion
 #. odoo-python
 #: code:addons/sponsorship_compassion/models/contracts.py:0
+msgid "You cannot change these sponsorship details."
+msgstr "Vous ne pouvez pas modifier ces informations sur le parrainage."
+
+#. module: sponsorship_compassion
+#. odoo-python
+#: code:addons/sponsorship_compassion/models/contracts.py:0
 msgid "You cannot delete a validated sponsorship."
 msgstr "Vous ne pouvez pas supprimer un parrainage validé."
 

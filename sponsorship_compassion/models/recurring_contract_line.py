@@ -18,6 +18,7 @@ from .contracts import SPONSORSHIP_TYPE_LIST
 class SponsorshipLine(models.Model):
     _inherit = "recurring.contract.line"
 
+    contract_id = fields.Many2one(index=True)
     contract_type = fields.Selection(
         related="contract_id.type",
         readonly=True,
@@ -27,6 +28,21 @@ class SponsorshipLine(models.Model):
         "Sponsorship",
         ondelete="cascade",
     )
+
+    # A sponsorship must have a line to appear among a partner's contracts.
+    @api.model_create_multi
+    def create(self, vals_list):
+        self.env["recurring.contract"]._check_sponsorship_details()
+        return super().create(vals_list)
+
+    def write(self, vals):
+        if "contract_id" in vals:
+            self.env["recurring.contract"]._check_sponsorship_details()
+        return super().write(vals)
+
+    @api.ondelete(at_uninstall=False)
+    def _unlink_except_managed_sponsorship(self):
+        self.env["recurring.contract"]._check_sponsorship_details()
 
     @api.depends("contract_id.type", "product_id.categ_id")
     def _compute_amount_from_pricelist(self):

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<odoo>
+    <record id="child_pictures_portal_rule" model="ir.rule">
+        <field name="name">Sponsors can read their children's pictures</field>
+        <field name="model_id" ref="child_compassion.model_compassion_child_pictures" />
+        <field name="groups" eval="[(4, ref('base.group_portal'))]" />
+        <field name="domain_force">
+            [('child_id.sponsorship_ids', 'any', [
+                ('type', 'in', ['S', 'SC', 'SWP']),
+                ('contract_line_ids', '!=', False),
+                '|', ('company_id', '=', False), ('company_id', 'in', company_ids),
+                '|', ('state', 'in', ['active', 'terminated']),
+                    '&amp;', ('state', '!=', 'cancelled'), ('parent_id', '=', False),
+                '|', ('partner_id', '=', user.partner_id.id),
+                     ('correspondent_id', '=', user.partner_id.id),
+            ])]
+        </field>
+        <field name="perm_write" eval="False" />
+        <field name="perm_create" eval="False" />
+        <field name="perm_unlink" eval="False" />
+    </record>
+</odoo>

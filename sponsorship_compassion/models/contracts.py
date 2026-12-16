@@ -16,7 +16,7 @@ from datetime import date, datetime
 from dateutil.relativedelta import relativedelta
 
 from odoo import _, api, fields, models, tools
-from odoo.exceptions import UserError, ValidationError
+from odoo.exceptions import AccessError, UserError, ValidationError
 
 from odoo.addons.child_compassion.models.compassion_hold import HoldType
 from odoo.addons.message_center_compassion.tools.onramp_connector import OnrampConnector
@@ -183,7 +183,7 @@ class SponsorshipContract(models.Model):
     )
     is_gift_authorized = fields.Boolean(compute="_compute_is_gift_auth")
     avatar_128 = fields.Image(
-        related="child_id.avatar_128", max_width=128, max_height=128
+        related="child_id.avatar_128", compute_sudo=False, max_width=128, max_height=128
     )
 
     _sql_constraints = [
@@ -625,8 +625,29 @@ class SponsorshipContract(models.Model):
 
         return new_sponsorships
 
+    @api.model
+    def _check_sponsorship_details(self):
+        """Staff and managed signup workflows maintain sponsorship eligibility."""
+        if not self.env.su and self.env.user.share:
+            raise AccessError(_("You cannot change these sponsorship details."))
+
     def write(self, vals):
         """Perform various checks on contract modification"""
+        if {
+            "type",
+            "child_id",
+            "state",
+            "partner_id",
+            "correspondent_id",
+            "parent_id",
+            "company_id",
+            "group_id",
+            "contract_line_ids",
+            "start_date",
+            "end_date",
+        }.intersection(vals):
+            self._check_sponsorship_details()
+
         if "child_id" in vals:
             self._link_unlink_child_to_sponsor(vals)
 
