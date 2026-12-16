@@ -19,7 +19,6 @@ from io import BytesIO
 
 from dateutil.relativedelta import relativedelta
 from psycopg2 import OperationalError
-from PyPDF2 import PdfFileReader
 
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError
@@ -28,6 +27,7 @@ from odoo.tools.image import image_process
 from odoo.tools.pdf import to_pdf_stream
 
 from ..tools.onramp_connector import SBCConnector
+from ..tools.pdf_repair import read_pdf
 from .correspondence_page import BOX_SEPARATOR, PAGE_SEPARATOR
 
 _logger = logging.getLogger(__name__)
@@ -476,7 +476,7 @@ class Correspondence(models.Model):
                     pdf_data = base64.b64decode(
                         letter.with_context(bin_size=False).overlay_source_pdf
                     )
-                    nbr_pages = PdfFileReader(BytesIO(pdf_data)).numPages
+                    nbr_pages = read_pdf(BytesIO(pdf_data)).numPages
                 except Exception:
                     _logger.warning(
                         "Could not read the source PDF of letter %s",
@@ -756,7 +756,7 @@ class Correspondence(models.Model):
             )
             if attachment:
                 # Set the correct number of pages
-                image_pdf = PdfFileReader(to_pdf_stream(attachment))
+                image_pdf = read_pdf(to_pdf_stream(attachment))
                 if letter.nbr_pages < image_pdf.numPages:
                     for _i in range(letter.nbr_pages, image_pdf.numPages):
                         letter.page_ids.create({"correspondence_id": letter.id})
@@ -1617,7 +1617,7 @@ class Correspondence(models.Model):
                     ("res_id", "=", self.id),
                 ]
             )
-            image_pdf = PdfFileReader(to_pdf_stream(attachment))
+            image_pdf = read_pdf(to_pdf_stream(attachment))
             number_pages = image_pdf.numPages
         for _i in range(number_pages):
             self.page_ids.create({"correspondence_id": self.id})

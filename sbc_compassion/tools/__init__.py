@@ -7,4 +7,4 @@
 #    The licence is in the file __manifest__.py
 #
 ##############################################################################
-from . import onramp_connector, read_barcode
+from . import onramp_connector, pdf_repair, read_barcode

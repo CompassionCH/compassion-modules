@@ -54,6 +54,25 @@ class GenerateCommunicationWizard(models.TransientModel):
         return res
 
     @api.model
+    def _get_single_source_models(self):
+        return super()._get_single_source_models() + ["account.move"]
+
+    def _get_partner_domain(self, partner):
+        if self.res_model == "account.move":
+            return [("partner_id", "=", partner.id), ("move_type", "=", "out_invoice")]
+        return super()._get_partner_domain(partner)
+
+    def _get_related_domain(self, record):
+        if self.res_model == "account.move" and record._name == "recurring.contract":
+            return [
+                ("line_ids.contract_id", "=", record.id),
+                ("move_type", "=", "out_invoice"),
+            ]
+        if self.res_model == "recurring.contract" and record._name == "account.move":
+            return [("id", "in", record.line_ids.contract_id.ids)]
+        return super()._get_related_domain(record)
+
+    @api.model
     def _get_product_lines(self, moves):
         """Only the invoice (product) lines carry the object of a communication,
         not the receivable, tax or journal entry lines."""

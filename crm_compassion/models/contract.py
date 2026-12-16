@@ -17,6 +17,17 @@ class Contracts(models.Model):
 
     ambassador_id = fields.Many2one("res.partner", "Ambassador", readonly=False)
 
+    @api.model_create_multi
+    def create(self, vals_list):
+        # Contracts created outside the form (MyCompassion) skip onchange_child_id
+        for vals in vals_list:
+            hold = self.env["compassion.child"].browse(vals.get("child_id")).hold_id
+            if hold.channel in ("event", "ambassador") and not vals.get("origin_id"):
+                vals["origin_id"] = hold.get_origin().id
+                vals.setdefault("ambassador_id", hold.ambassador.id)
+                vals.setdefault("campaign_id", hold.campaign_id.id)
+        return super().create(vals_list)
+
     @api.onchange("origin_id")
     def on_change_origin(self):
         origin = self.origin_id

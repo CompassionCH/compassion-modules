@@ -12,7 +12,7 @@ class OSD(models.AbstractModel):
     _description = "Language detection with langdetect"
 
     default_threshold = 0.95
-    languages_langdetect = ["en", "de", "fr", "it", "es"]
+    languages_langdetect = ["en", "de", "fr", "it", "es", "sv", "no", "da", "fi"]
     # Below this many characters langdetect is unreliable: it returns unstable
     # results across runs and confidently wrong ones ("Amen" is detected as Dutch).
     min_length = 50

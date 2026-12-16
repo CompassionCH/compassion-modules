@@ -40,12 +40,17 @@
           t-foreach="page.fetch_report_images()"
           t-as="background"
         >
+                    <t
+            t-set="sheet_height"
+            t-value="page._fetch_image_height(background)"
+          />
                     <div class="page" style="page-break-after:always;">
                         <!-- Pages higher than A4 are shrunk to fit on the page,
-                             the text boxes follow as they are in % of the image -->
+                             the text boxes follow as they are in % of the image.
+                             A sheet without image gets the A4 height to hold them. -->
                         <div
               class="image-container"
-              t-attf-style="position: relative; display: block; margin: 0 auto; width: {{page.fetch_image_width(background)}}px;"
+              t-attf-style="position: relative; display: block; margin: 0 auto; width: {{page.fetch_image_width(background)}}px;{{' height: %spx;' % sheet_height if sheet_height else ''}}"
             >
                             <img
                 t-if="background"
@@ -64,6 +69,8 @@
                     t-if="letter.report_needs_original_text and page_index % 2 == 0"
                   />
                                 </div>
+                                <!-- The conditions of the text boxes are those of
+                                     correspondence.page._has_report_text -->
                                 <t
                   t-foreach="page.paragraph_ids"
                   t-as="text_box"
@@ -149,10 +156,13 @@
                                             <!-- Aspect-ratio box: wkhtmltopdf renders
                                                  CSS mm at ~0.8x, so size relative to the
                                                  page width and let the background fit
-                                                 inside without distorting the picture. -->
+                                                 inside without distorting the picture.
+                                                 Two rows and the header fit on one page
+                                                 at 65%: a higher box pushes the second
+                                                 row onto an extra sheet. -->
                                             <div
                           t-if="attachment"
-                          t-attf-style="height: 0; padding-bottom: 70%; background-image: url('data:image/jpeg;base64,{{attachment}}'); background-size: contain; background-position: center; background-repeat: no-repeat;"
+                          t-attf-style="height: 0; padding-bottom: 65%; background-image: url('data:image/jpeg;base64,{{attachment}}'); background-size: contain; background-position: center; background-repeat: no-repeat;"
                         />
                                         </div>
                                     </t>
@@ -176,6 +186,9 @@
         <span
     t-out="'%s - %s - %s - %s' % (child.global_id, child.preferred_name, child.gender, child.age)"
   />
+    </div>
+    <div style="text-align: right; margin-right: 30mm;" t-if="child.local_id">
+        <span t-out="child.local_id" />
     </div>
 </template>
 </odoo>

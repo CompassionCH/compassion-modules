@@ -42,10 +42,11 @@ class ThankYouConfig(models.Model):
         # Cover the case where the total_amount is smaller that all min_
         # donation amount.
 
-        filtered_config = self.filtered(
-            lambda x: x.lang is False
-            or invoice_lines.mapped("partner_id").lang == x.lang
-        )
+        # A donation line can have no partner (bank line): use the move one
+        lang = invoice_lines.mapped(
+            lambda line: line.partner_id or line.move_id.partner_id
+        ).lang
+        filtered_config = self.filtered(lambda x: x.lang is False or lang == x.lang)
 
         config = filtered_config[0]
         total_amount = invoice_lines.get_donation_amount()

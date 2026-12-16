@@ -22,6 +22,7 @@ from odoo import _, api, fields, models
 from odoo.exceptions import UserError
 
 from ..tools import read_barcode
+from ..tools.pdf_repair import repair_pdf
 
 logger = logging.getLogger(__name__)
 
@@ -225,6 +226,8 @@ class ImportLettersHistory(models.Model):
 
     def _analyze_pdf(self, pdf_data, file_name):
         try:
+            # Some scanners produce PDFs that PyPDF2 can't read in strict mode
+            pdf_data = repair_pdf(pdf_data)
             letter_image = base64.b64encode(pdf_data)
             data = {
                 "import_id": self.id,

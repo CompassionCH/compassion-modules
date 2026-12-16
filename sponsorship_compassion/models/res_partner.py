@@ -73,7 +73,9 @@ class ResPartner(models.Model):
         search="_search_number_sponsorships",
         copy=False,
     )
-    preferred_name = fields.Char()
+    preferred_name = fields.Char(
+        help="The child and GMC will see this name as the sponsor name."
+    )
     sponsored_child_ids = fields.One2many(
         "compassion.child",
         "sponsor_id",

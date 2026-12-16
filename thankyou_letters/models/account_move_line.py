@@ -129,7 +129,8 @@ class AccountInvoiceLine(models.Model):
                 )
                 new_communication_config = standard_config
 
-        partner = self.mapped("partner_id")
+        # A donation line can have no partner (bank line): use the move one
+        partner = self.mapped(lambda line: line.partner_id or line.move_id.partner_id)
         partner.ensure_one()
 
         all_thanks_config_ids = (
