@@ -176,6 +176,9 @@ class GenerateCommunicationWizard(models.TransientModel):
             .with_context(skip_interaction_fetch=True)
             .create(vals)
         )
+        if not communication:
+            # No communication is created from an inactive rule.
+            return communication
         force_language = options.get("force_language")
         if force_language:
             template = communication.email_template_id.with_context(
