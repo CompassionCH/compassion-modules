@@ -124,6 +124,148 @@ def strip_tags(html):
 _JOB_CHANNEL = "root.partner_communication"
 
 
+_VOID_TAGS = {
+    "area", "base", "br", "col", "embed", "hr", "img", "input",
+    "link", "meta", "source", "track", "wbr",
+}  # fmt: skip
+
+
+class _HtmlElements(HTMLParser):
+    """Read where each element of an HTML text starts and ends in it, and its
+    text, without changing the HTML."""
+
+    def __init__(self, source):
+        super().__init__(convert_charrefs=True)
+        self.source = source
+        # getpos() counts the lines at "\n" only
+        self.line_starts = [0] + [
+            index + 1 for index, char in enumerate(source) if char == "\n"
+        ]
+        # [tag, start, end, parent index, text parts]
+        self.elements = []
+        self.open = []
+        self.texts = []
+        self.feed(source)
+        self.close()
+        for index in self.open:
+            self.elements[index][2] = len(source)
+
+    def _offset(self):
+        line, column = self.getpos()
+        return self.line_starts[line - 1] + column
+
+    def _add(self, tag, end=None):
+        start = self._offset()
+        parent = self.open[-1] if self.open else None
+        self.elements.append([tag, start, end, parent, []])
+        return len(self.elements) - 1
+
+    def handle_starttag(self, tag, attrs):
+        if tag in _VOID_TAGS:
+            self.handle_startendtag(tag, attrs)
+        else:
+            self.open.append(self._add(tag))
+
+    def handle_startendtag(self, tag, attrs):
+        self._add(tag, end=self._offset() + len(self.get_starttag_text()))
+
+    def handle_endtag(self, tag):
+        if tag not in [self.elements[index][0] for index in self.open]:
+            return
+        end = self.source.index(">", self._offset()) + 1
+        while self.open:
+            index = self.open.pop()
+            self.elements[index][2] = end
+            if self.elements[index][0] == tag:
+                break
+
+    def handle_data(self, data):
+        self.texts.append(data)
+        for index in self.open:
+            self.elements[index][4].append(data)
+
+    def children(self):
+        """Elements by parent, with their tag, start, end and text."""
+        result = defaultdict(list)
+        for tag, start, end, parent, texts in self.elements:
+            # Without blanks: the editor can add or remove some between tags
+            result[parent].append((tag, start, end, "".join("".join(texts).split())))
+        return result
+
+
+def _quote_spans(elements):
+    """Start and end of the quoted messages (blockquote) of a parsed text."""
+    return [
+        (start, end)
+        for tag, start, end, _p, _t in elements.elements
+        if tag == "blockquote"
+    ]
+
+
+def _in_quote(position, quotes):
+    return any(start <= position < end for start, end in quotes)
+
+
+def _find_signature(body, signature):
+    """Return the start and end in body of the last copy of signature, found
+    by its tags and text: the text editor rewrites the HTML (styles,
+    attributes) as soon as the text is edited. None if it is not found."""
+    parsed = _HtmlElements(signature)
+    sig_elements = parsed.children()[None]
+    sig_texts = [text for _tag, _start, _end, text in sig_elements]
+    # Only signatures made of elements: text outside them can't be found
+    all_text = "".join("".join(parsed.texts).split())
+    if not all_text or "".join(sig_texts) != all_text:
+        return None
+    sig_tags = [tag for tag, _start, _end, _text in sig_elements]
+    size = len(sig_elements)
+    found = []
+    elements = _HtmlElements(body)
+    for siblings in elements.children().values():
+        for first in range(len(siblings) - size + 1):
+            run = siblings[first : first + size]
+            if [el[0] for el in run] != sig_tags or [el[3] for el in run] != sig_texts:
+                continue
+            # The elements must follow each other, with only blanks between
+            if all(
+                not body[before[2] : after[1]].strip()
+                for before, after in zip(run, run[1:], strict=False)
+            ):
+                found.append((run[0][1], run[-1][2]))
+    # A signature can be nested in a copy of itself (e.g. tables): keep the
+    # outermost copies, and of them the last one. Copies in a quoted message
+    # are not the sender's signature.
+    quotes = _quote_spans(elements)
+    outermost = [
+        span
+        for span in found
+        if not any(o[0] <= span[0] and span[1] <= o[1] and o != span for o in found)
+        and not _in_quote(span[0], quotes)
+    ]
+    return max(outermost) if outermost else None
+
+
+def replace_signature(body, old_sig, new_sig):
+    """Return body with the last copy of the signature old_sig replaced by
+    new_sig, or body unchanged if old_sig is not found in it. Only the
+    signature is replaced: the rest of the text is kept as it is."""
+    if not body or not old_sig.strip() or old_sig == new_sig:
+        return body
+    # Markup.replace() would escape the signatures: work on plain text
+    body = str(body)
+    span = _find_signature(body, old_sig)
+    if span:
+        return body[: span[0]] + new_sig + body[span[1] :]
+    # Signature with text outside elements: only found as it is
+    quotes = _quote_spans(_HtmlElements(body))
+    start = body.rfind(old_sig)
+    while start >= 0 and _in_quote(start, quotes):
+        start = body.rfind(old_sig, 0, start)
+    if start < 0:
+        return body
+    return body[:start] + new_sig + body[start + len(old_sig) :]
+
+
 class CommunicationJob(models.Model):
     """Communication Jobs are task that will either generate and send
     an e-mail or print a document when executed.
@@ -254,6 +396,18 @@ class CommunicationJob(models.Model):
     )
 
     sms_cost = fields.Float()
+    signature_user_id = fields.Many2one(
+        "res.users",
+        compute="_compute_signature_user_id",
+        readonly=False,
+        help="Technical field: user whose signature is in the text being edited, "
+        "to replace it when the sender changes in the form.",
+    )
+
+    def _compute_signature_user_id(self):
+        # No dependency on purpose: keeps the previous sender in the form
+        for job in self:
+            job.signature_user_id = job.user_id
 
     def _compute_ir_attachments(self):
         for job in self:
@@ -823,6 +977,24 @@ class CommunicationJob(models.Model):
                 }
             )
         return True
+
+    @api.onchange("user_id")
+    def _onchange_user_id_signature(self):
+        """Replace the signature of the previous sender in the text by the one
+        of the new sender. The rest of the text, possibly written by hand, is
+        kept. The text is unchanged if the previous signature is not exactly in
+        it (removed or edited by hand, or no signature for this send mode).
+        """
+        old_user = self.signature_user_id or self._origin.user_id
+        if old_user and self.user_id and old_user != self.user_id:
+            # The language the text was generated in
+            lang = (self._origin.partner_id or self.partner_id).lang
+            self.body_html = replace_signature(
+                self.body_html,
+                str(old_user.with_context(lang=lang).signature or ""),
+                str(self.user_id.with_context(lang=lang).signature or ""),
+            )
+        self.signature_user_id = self.user_id
 
     @api.onchange("config_id", "partner_id")
     def onchange_config_id(self):
