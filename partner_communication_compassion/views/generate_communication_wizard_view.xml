@@ -18,10 +18,20 @@
           widget="radio"
           options="{'horizontal': True}"
         />
+                <field name="source_model" invisible="1" />
+                <field name="source_id" invisible="1" />
+                <field
+          name="partner_id"
+          invisible="not source_model or res_model != 'res.partner'"
+          required="source_model and res_model == 'res.partner'"
+        />
             </field>
             <field name="selection_domain" position="attributes">
                 <attribute name="options">{'model': 'res_model'}</attribute>
                 <attribute name="string">Selection</attribute>
+                <attribute
+          name="invisible"
+        >source_model and res_model == 'res.partner'</attribute>
             </field>
             <field name="partner_ids" position="after">
                 <field

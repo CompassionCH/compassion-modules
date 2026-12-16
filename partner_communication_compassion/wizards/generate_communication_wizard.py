@@ -10,6 +10,7 @@
 import logging
 
 from odoo import api, fields, models
+from odoo.osv import expression
 from odoo.tools.safe_eval import safe_eval
 
 _logger = logging.getLogger(__name__)
@@ -40,6 +41,158 @@ class GenerateCommunicationWizard(models.TransientModel):
     )
     # Remove domain filter and handle it in the view
     model_id = fields.Many2one(domain=[], readonly=False, required=True)
+    # Wizard opened from a single record: a simple partner field replaces the
+    # selection domain for the "Partners" source, and the selection domain of
+    # the other sources is built from that record.
+    source_model = fields.Char()
+    source_id = fields.Many2oneReference(model_field="source_model")
+    partner_id = fields.Many2one("res.partner", "Partner")
+
+    @api.model
+    def default_get(self, fields_list):
+        res = super().default_get(fields_list)
+        model = self.env.context.get("active_model")
+        active_ids = self.env.context.get("active_ids") or []
+        if len(active_ids) == 1 and model in self._get_single_source_models():
+            res.update({"source_model": model, "source_id": active_ids[0]})
+            if model == "res.partner":
+                res["partner_id"] = active_ids[0]
+        return res
+
+    @api.model
+    def _get_single_source_models(self):
+        """Models from which the wizard, opened on one record, shows a partner
+        field instead of the selection domain."""
+        return ["res.partner", "recurring.contract"]
+
+    def _get_source_record(self):
+        self.ensure_one()
+        return self.env[self.source_model].browse(self.source_id)
+
+    def _get_source_partner(self, record):
+        """Partner set in the partner field when switching to the "Partners"
+        source from the record the wizard was opened from."""
+        self.ensure_one()
+        if record._name == "res.partner":
+            return record
+        if record._name == "recurring.contract":
+            return self._get_sponsorship_partners(record)[:1]
+        return record.partner_id
+
+    def _get_partner_domain(self, partner):
+        """Domain on the source model (res_model) for the records of a partner."""
+        self.ensure_one()
+        if self.res_model == "recurring.contract":
+            # Sponsorships where the partner is a recipient for the "Send to"
+            # choice, as in _get_sponsorship_partners
+            payer = [("partner_id", "=", partner.id)]
+            correspondent = [("correspondent_id", "=", partner.id)]
+            if self.partner_source == "partner_id":
+                return payer
+            if self.partner_source == "correspondent_id":
+                return correspondent
+            if self.partner_source == "send_gifts_to":
+                return (
+                    ["|", "&", ("send_gifts_to", "=", "partner_id")]
+                    + payer
+                    + ["&", ("send_gifts_to", "=", "correspondent_id")]
+                    + correspondent
+                )
+            return ["|"] + payer + correspondent
+        return [("id", "=", partner.id)]
+
+    def _get_related_domain(self, record):
+        """Domain on the source model (res_model) for the records related to
+        the record the wizard was opened from, when it is neither a partner nor
+        a record of res_model."""
+        self.ensure_one()
+        return [("id", "=", False)]
+
+    def _get_single_source_domain(self):
+        self.ensure_one()
+        if self.res_model == "res.partner":
+            return [("id", "=", self.partner_id.id)]
+        record = self._get_source_record()
+        if record._name == self.res_model:
+            return [("id", "=", record.id)]
+        if record._name == "res.partner":
+            # The partner field may have been changed by the user
+            domain = self._get_partner_domain(self.partner_id)
+            if self.res_model == "recurring.contract":
+                # Active sponsorships by default, the user can remove it
+                domain = expression.AND(
+                    [domain, [("state", "=", "active"), ("child_id", "!=", False)]]
+                )
+            return domain
+        return self._get_related_domain(record)
+
+    @api.model
+    def _split_and_domain(self, domain):
+        """Split a domain into the subdomains joined by its top-level "&"."""
+        domain = expression.normalize_domain(domain)
+        parts = []
+
+        def subdomain_end(index):
+            token = domain[index]
+            if token == "!":
+                return subdomain_end(index + 1)
+            if token in ("&", "|"):
+                return subdomain_end(subdomain_end(index + 1))
+            return index + 1
+
+        def collect(index):
+            if domain[index] == "&":
+                return collect(collect(index + 1))
+            end = subdomain_end(index)
+            parts.append(domain[index:end])
+            return end
+
+        collect(0)
+        return [part for part in parts if part != [expression.TRUE_LEAF]]
+
+    @api.model
+    def _is_partner_subdomain(self, subdomain):
+        """Whether the subdomain was set by _get_partner_domain."""
+        return all(
+            token in ("&", "|")
+            or (
+                expression.is_leaf(token)
+                and token[0] in ("partner_id", "correspondent_id", "send_gifts_to")
+                and token[1] == "="
+            )
+            for token in subdomain
+        )
+
+    @api.onchange("res_model")
+    def _onchange_res_model_single_source(self):
+        if not self.source_model:
+            return
+        record = self._get_source_record()
+        if self.res_model == "res.partner" and record._name != "res.partner":
+            self.partner_id = self._get_source_partner(record)
+        self.selection_domain = str(self._get_single_source_domain())
+
+    @api.onchange("partner_id")
+    def _onchange_partner_single_source(self):
+        if self.source_model and self.res_model == "res.partner":
+            self.selection_domain = str(self._get_single_source_domain())
+
+    @api.onchange("partner_source")
+    def _onchange_partner_source_single_source(self):
+        """Replace the partner part of the sponsorship domain built from the
+        partner, keeping the other terms the user added."""
+        if self.source_model != "res.partner" or self.res_model != (
+            "recurring.contract"
+        ):
+            return
+        other_parts = [
+            part
+            for part in self._split_and_domain(safe_eval(self.selection_domain or "[]"))
+            if not self._is_partner_subdomain(part)
+        ]
+        self.selection_domain = str(
+            expression.AND([self._get_partner_domain(self.partner_id)] + other_parts)
+        )
 
     def _get_sponsorship_partners(self, sponsorship):
         """Partners that must receive a communication for the given sponsorship,
