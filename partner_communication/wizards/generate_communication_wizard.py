@@ -9,7 +9,7 @@
 ##############################################################################
 import logging
 
-from odoo import _, api, fields, models
+from odoo import Command, _, api, fields, models
 from odoo.exceptions import UserError, ValidationError
 from odoo.tools.safe_eval import safe_eval
 
@@ -58,9 +58,19 @@ class GenerateCommunicationWizard(models.TransientModel):
         "res.partner",
         "Send the test to",
         default=lambda s: s.env.user.partner_id,
-        domain=[("user_ids", "any", [("share", "=", False), ("active", "=", True)])],
-        help="The communication is generated as for the selected partner, but "
-        "sent by e-mail to this partner, in the language of the selected partner.",
+        # The group, not the share flag, which portal users may still lack
+        domain=lambda s: [
+            (
+                "user_ids",
+                "any",
+                [
+                    ("active", "=", True),
+                    ("groups_id", "=", s.env.ref("base.group_user").id),
+                ],
+            )
+        ],
+        help="The communication is generated for the selected partner, in their "
+        "language, but its e-mail is sent to this partner only.",
     )
 
     ##########################################################################
@@ -263,36 +273,32 @@ class GenerateCommunicationWizard(models.TransientModel):
 
     @api.model
     def _create_test_communication(self, vals, options, test_partner):
-        """Create the communication for the test partner and send it by e-mail
-        at once. The test partner takes the language of the partner the
-        communication is generated for while it is created and sent, as the
-        e-mail templates use the language of the recipient.
+        """Create the communication for the real partner, so that its content
+        (salutation, address, language, e-mail template) is the real one, send
+        its e-mail to the test partner only, then give the communication to the
+        test partner, so that the real partner never sees it.
         Only the e-mail is sent: not send(), whose overrides update the objects
         of the communication (contracts, holds...) as if the real partner had
         received it."""
-        real_partner = self.env["res.partner"].browse(vals["partner_id"])
         vals = dict(
             vals,
-            partner_id=test_partner.id,
             send_mode="digital",
             auto_send=False,
             # No call to schedule before (or after) a test
             need_call=False,
         )
-        original_lang = test_partner.lang
-        test_partner.sudo().lang = real_partner.lang
-        try:
-            communication = self.with_context(
-                communication_test_partner_id=False,
-                # Never merge the test in a pending communication of the partner
-                same_job_search=[("id", "=", False)],
-            ).create_communication(vals, options)
-            # The delivery preference of the test partner may remove the mode
-            communication.filtered(
-                lambda c: c.send_mode != "digital"
-            ).send_mode = "digital"
-            for job in communication:
-                job.with_context(communication_test=True)._send_mail_asynchronous()
-        finally:
-            test_partner.sudo().lang = original_lang
+        communication = self.with_context(
+            communication_test_partner_id=False,
+            # Never merge the test in a pending communication of the partner
+            same_job_search=[("id", "=", False)],
+        ).create_communication(vals, options)
+        # The delivery preference of the partner may remove the mode
+        communication.filtered(lambda c: c.send_mode != "digital").send_mode = "digital"
+        for job in communication:
+            job.with_context(
+                communication_test=True,
+                default_email_vals={"recipient_ids": [Command.set(test_partner.ids)]},
+            )._send_mail_asynchronous()
+        # The content does not depend on the partner: it stays the real one
+        communication.write({"partner_id": test_partner.id})
         return communication

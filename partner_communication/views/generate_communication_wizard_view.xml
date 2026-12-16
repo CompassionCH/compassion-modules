@@ -50,7 +50,7 @@
               options="{'no_create': True}"
             />
                         <div colspan="2" class="text-muted">
-                            The communication is generated as for the selected partner, but sent by e-mail to this partner, in the language of the selected partner.
+                            The communication is generated for the selected partner, in their language, but its e-mail is sent to this partner only.
                         </div>
                     </group>
                     <div invisible="state != 'generation'">
