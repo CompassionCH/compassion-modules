@@ -10,7 +10,7 @@
 import logging
 
 from odoo import _, api, fields, models
-from odoo.exceptions import ValidationError
+from odoo.exceptions import UserError, ValidationError
 from odoo.tools.safe_eval import safe_eval
 
 _logger = logging.getLogger(__name__)
@@ -22,7 +22,12 @@ class GenerateCommunicationWizard(models.TransientModel):
     _description = "Partner Communication Generation Wizard"
 
     state = fields.Selection(
-        [("edit", "edit"), ("preview", "preview"), ("generation", "generation")],
+        [
+            ("edit", "edit"),
+            ("preview", "preview"),
+            ("test", "test"),
+            ("generation", "generation"),
+        ],
         default="edit",
     )
     selection_domain = fields.Char(
@@ -48,6 +53,15 @@ class GenerateCommunicationWizard(models.TransientModel):
     )
     progress = fields.Float(compute="_compute_progress")
     scheduled_date = fields.Datetime("Schedule generation")
+    communication_count = fields.Integer(compute="_compute_communication_count")
+    test_partner_id = fields.Many2one(
+        "res.partner",
+        "Send the test to",
+        default=lambda s: s.env.user.partner_id,
+        domain=[("user_ids", "any", [("share", "=", False), ("active", "=", True)])],
+        help="The communication is generated as for the selected partner, but "
+        "sent by e-mail to this partner, in the language of the selected partner.",
+    )
 
     ##########################################################################
     #                             FIELDS METHODS                             #
@@ -69,6 +83,16 @@ class GenerateCommunicationWizard(models.TransientModel):
                 wizard.progress = float(len(wizard.communication_ids) * 100) / (
                     len(wizard.partner_ids) or 1
                 )
+
+    @api.depends("partner_ids")
+    def _compute_communication_count(self):
+        for wizard in self:
+            wizard.communication_count = wizard._get_communication_count()
+
+    def _get_communication_count(self):
+        """Number of communications the selection generates."""
+        self.ensure_one()
+        return len(self.partner_ids)
 
     @api.constrains("scheduled_date")
     def check_eta(self):
@@ -97,15 +121,40 @@ class GenerateCommunicationWizard(models.TransientModel):
             self.generate_communications(async_mode=False)
             return self.close()
 
+    def send_test(self):
+        """Show the field to choose the partner receiving the test."""
+        self.state = "test"
+        return self.reload()
+
+    def back_to_edit(self):
+        self.state = "edit"
+        return self.reload()
+
+    def generate_test(self):
+        """Generate the single communication of the selection for the test
+        partner and send it by e-mail at once."""
+        self.ensure_one()
+        if self._get_communication_count() != 1:
+            raise UserError(
+                _(
+                    "A test can only be sent when the selection generates a "
+                    "single communication."
+                )
+            )
+        self.scheduled_date = False
+        return self.with_context(
+            communication_test_partner_id=self.test_partner_id.id
+        ).generate()
+
     def _get_action_context(self):
         """Context for the actions returned by the wizard, without the
         <view_type>_view_ref keys inherited from where the wizard was opened
         (e.g. a sponsorship list view_ref), which Odoo would otherwise apply
-        to the communication views."""
+        to the communication views, and without the test partner."""
         return {
             key: value
             for key, value in self.env.context.items()
-            if not key.endswith("_view_ref")
+            if not key.endswith("_view_ref") and key != "communication_test_partner_id"
         }
 
     def reload(self):
@@ -171,6 +220,11 @@ class GenerateCommunicationWizard(models.TransientModel):
     @api.model
     def create_communication(self, vals, options):
         """Generate partner communication"""
+        test_partner = self.env["res.partner"].browse(
+            self.env.context.get("communication_test_partner_id")
+        )
+        if test_partner:
+            return self._create_test_communication(vals, options, test_partner)
         communication = (
             self.env["partner.communication.job"]
             .with_context(skip_interaction_fetch=True)
@@ -205,4 +259,40 @@ class GenerateCommunicationWizard(models.TransientModel):
             """,
                 (self.id, communication.id),
             )
+        return communication
+
+    @api.model
+    def _create_test_communication(self, vals, options, test_partner):
+        """Create the communication for the test partner and send it by e-mail
+        at once. The test partner takes the language of the partner the
+        communication is generated for while it is created and sent, as the
+        e-mail templates use the language of the recipient.
+        Only the e-mail is sent: not send(), whose overrides update the objects
+        of the communication (contracts, holds...) as if the real partner had
+        received it."""
+        real_partner = self.env["res.partner"].browse(vals["partner_id"])
+        vals = dict(
+            vals,
+            partner_id=test_partner.id,
+            send_mode="digital",
+            auto_send=False,
+            # No call to schedule before (or after) a test
+            need_call=False,
+        )
+        original_lang = test_partner.lang
+        test_partner.sudo().lang = real_partner.lang
+        try:
+            communication = self.with_context(
+                communication_test_partner_id=False,
+                # Never merge the test in a pending communication of the partner
+                same_job_search=[("id", "=", False)],
+            ).create_communication(vals, options)
+            # The delivery preference of the test partner may remove the mode
+            communication.filtered(
+                lambda c: c.send_mode != "digital"
+            ).send_mode = "digital"
+            for job in communication:
+                job.with_context(communication_test=True)._send_mail_asynchronous()
+        finally:
+            test_partner.sudo().lang = original_lang
         return communication
