@@ -84,6 +84,16 @@ class GenerateCommunicationWizard(models.TransientModel):
     def _get_line_partner(self, lines):
         return lines.mapped(lambda line: line.partner_id or line.move_id.partner_id)
 
+    @api.depends("selected_move_line_ids")
+    def _compute_communication_count(self):
+        return super()._compute_communication_count()
+
+    def _get_communication_count(self):
+        if self.res_model == "account.move":
+            # One communication per invoice line
+            return len(self.selected_move_line_ids)
+        return super()._get_communication_count()
+
     @api.depends("selection_domain", "res_model")
     def _compute_partners(self):
         if self.res_model == "account.move":
