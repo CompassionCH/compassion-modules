@@ -1,6 +1,6 @@
 from datetime import timedelta
 
-from odoo import fields, models
+from odoo import SUPERUSER_ID, fields, models
 
 
 class Base(models.AbstractModel):
@@ -88,7 +88,9 @@ class Base(models.AbstractModel):
                     "res_ids": str(self[i : i + max(split, 1)].ids),
                     "job_function": job_function,
                     "job_args": str(job_args),
-                    "user_id": self.env.user.id,
+                    # Like queue_job, which keeps the sudo flag: run sudo jobs as
+                    # superuser, not as the (e.g. public) user who queued them.
+                    "user_id": SUPERUSER_ID if self.env.su else self.env.user.id,
                     "company_id": self.env.company.id,
                     "context": str(self.env.context) if not fresh_context else None,
                     "eta": eta,

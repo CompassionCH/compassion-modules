@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<odoo>
+    <record id="action_gmc_term_review" model="ir.actions.client">
+        <field name="name">GMC Terms</field>
+        <field name="tag">child_compassion.gmc_term_review</field>
+        <field name="path">gmc-terms</field>
+    </record>
+
+    <menuitem
+    id="menu_gmc_term_review"
+    name="GMC Terms"
+    parent="menu_configuration"
+    action="action_gmc_term_review"
+    sequence="5"
+  />
+</odoo>

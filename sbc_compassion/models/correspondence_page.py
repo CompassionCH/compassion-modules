@@ -243,6 +243,42 @@ class CorrespondencePage(models.Model):
         max_width = (PAGE_HEIGHT_PX - 2) * width / height
         return round(min(PAGE_WIDTH_PX, max_width), 1)
 
+    def _fetch_image_height(self, image):
+        """
+        Used by the PDF report: height in px of a sheet without image that has
+        text to print, or False when the image gives the height. The text
+        boxes are placed in % of the sheet: with no height, wkhtmltopdf drops
+        the sheet and its text. A sheet with neither image nor text gets no
+        height, as it has nothing to print.
+        """
+        self.ensure_one()
+        if image or not self._has_report_text():
+            return False
+        # Same margin as the width, so that the sheet never spills onto the next page
+        return PAGE_HEIGHT_PX - 2
+
+    def _has_report_text(self):
+        """
+        Whether the PDF report prints a text in a box of this page. Same
+        conditions as the text boxes of the report template.
+        """
+        self.ensure_one()
+        letter = self.correspondence_id
+        text_fields = [
+            field
+            for field, printed in (
+                ("original_text", letter.report_needs_original_text),
+                ("translated_text", letter.report_needs_final_text),
+                ("english_text", letter.report_needs_english_text),
+            )
+            if printed
+        ]
+        return any(
+            text_box.report_lines(field) and text_box.fetch_style(field)
+            for text_box in self.paragraph_ids
+            for field in text_fields
+        )
+
     def _fetch_sponsor_pdf_image(self):
         self.ensure_one()
         return self._fetch_pdf_page_image(

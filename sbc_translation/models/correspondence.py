@@ -504,7 +504,8 @@ class Correspondence(models.Model):
             "Saving translation for letter %s and translator %s", self.id, translator_id
         )
         self.ensure_one()
-        if self.translation_status == "to validate":
+        # A late autosave after submit must not put the letter back "in progress"
+        if self.translation_status in ("to validate", "done"):
             _logger.warning(
                 "Invalid save translation call on letter."
                 "The letter is already submitted."
@@ -592,6 +593,9 @@ class Correspondence(models.Model):
             translator_id,
         )
         self.ensure_one()
+        if self.translation_status == "done":
+            # Double submit: the letter was already sent on
+            return True
         self.save_translation(letter_elements, translator_id, submit=True)
         user_skill = self.new_translator_id.translation_skills.filtered(
             lambda s: s.competence_id == self.translation_competence_id
