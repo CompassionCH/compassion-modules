@@ -413,6 +413,11 @@ msgid "Oromo"
 msgstr "Oromo"
 
 #. module: advanced_translation
+#: model:res.lang.compassion,name:advanced_translation.lang_compassion_polish
+msgid "Polish"
+msgstr "Polsk"
+
+#. module: advanced_translation
 #: model:res.lang.compassion,name:advanced_translation.lang_compassion_portuguese
 msgid "Portuguese"
 msgstr "Portugisisk"
