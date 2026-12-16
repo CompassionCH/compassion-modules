@@ -266,10 +266,18 @@ class GenerateCommunicationWizard(models.TransientModel):
         """Create the communication for the test partner and send it by e-mail
         at once. The test partner takes the language of the partner the
         communication is generated for while it is created and sent, as the
-        e-mail templates use the language of the recipient."""
+        e-mail templates use the language of the recipient.
+        Only the e-mail is sent: not send(), whose overrides update the objects
+        of the communication (contracts, holds...) as if the real partner had
+        received it."""
         real_partner = self.env["res.partner"].browse(vals["partner_id"])
         vals = dict(
-            vals, partner_id=test_partner.id, send_mode="digital", auto_send=False
+            vals,
+            partner_id=test_partner.id,
+            send_mode="digital",
+            auto_send=False,
+            # No call to schedule before (or after) a test
+            need_call=False,
         )
         original_lang = test_partner.lang
         test_partner.sudo().lang = real_partner.lang
@@ -283,10 +291,8 @@ class GenerateCommunicationWizard(models.TransientModel):
             communication.filtered(
                 lambda c: c.send_mode != "digital"
             ).send_mode = "digital"
-            # Compute the template and the content before sending: the template
-            # is not computed any more once the communication is processing.
-            communication.flush_recordset()
-            communication.send()
+            for job in communication:
+                job.with_context(communication_test=True)._send_mail_asynchronous()
         finally:
             test_partner.sudo().lang = original_lang
         return communication
