@@ -274,7 +274,7 @@ class CorrespondencePage(models.Model):
             if printed
         ]
         return any(
-            text_box[field] and text_box.fetch_style(field)
+            text_box.report_lines(field) and text_box.fetch_style(field)
             for text_box in self.paragraph_ids
             for field in text_fields
         )

@@ -111,7 +111,7 @@ class TestCorrespondenceReport(TransactionCase):
         """A page whose template has no background prints its text on an A4
         sheet; a page with no text to print gets no height."""
         letter = self._create_letter(
-            ["Front text one", "Back text two", "Front text three", ""]
+            ["Front text one", "Back text two", "Front text three", "\n \n"]
         )
 
         sheets = self._render_sheets(letter)
@@ -119,7 +119,7 @@ class TestCorrespondenceReport(TransactionCase):
         self.assertEqual(len(sheets), 4)
         heights = self._has_a4_height(sheets)
         # Pages 2 and 4 use the template page without background: only page 2
-        # has a text to print.
+        # has a text to print, page 4 only has blank lines.
         self.assertEqual(heights, [False, True, False, False])
         self.assertIn("Back text two", sheets[1].text_content())
 
@@ -127,7 +127,9 @@ class TestCorrespondenceReport(TransactionCase):
         """The text of a page is not printed once GMC holds the image of the
         page: its sheet without background gets no height."""
         letter = self._create_letter(["Front text", "Back text"])
-        letter.page_ids.write({"original_page_url": "https://example.com/page"})
+        for index, page in enumerate(letter.page_ids, 1):
+            # The URL of a page is unique
+            page.original_page_url = f"https://example.com/page{index}"
         # The flag is computed without dependencies: read it again
         letter.invalidate_recordset(["report_needs_original_text"])
         self.assertFalse(letter.report_needs_original_text)
