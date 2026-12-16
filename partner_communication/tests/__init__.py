@@ -9,3 +9,4 @@
 
 from . import test_template_preview
 from . import test_ir_actions_report
+from . import test_communication_attachments
