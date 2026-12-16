@@ -1,5 +1,4 @@
 import re
-from unittest.mock import patch
 
 from odoo.tests import Form
 from odoo.tests.common import TransactionCase, tagged
@@ -61,36 +60,94 @@ class TestSenderSignature(TransactionCase):
     def test_signatures_differ(self):
         self.assertNotEqual(self._signature(self.user_a), self._signature(self.user_b))
 
-    def test_sender_change_replaces_signature(self):
+    def test_sender_change_by_code_keeps_text(self):
+        """Only the form swaps the signature: code that changes the sender
+        regenerates the text itself if needed."""
         job = self._new_job()
+        body = job.body_html
         job.user_id = self.user_b
-        self.assertIn(self._signature(self.user_b), job.body_html)
-        self.assertNotIn(self._signature(self.user_a), job.body_html)
-        self.assertIn("Text written for the sponsor.", job.body_html)
-
-    def test_sender_change_with_text_edited_in_editor(self):
-        """The editor rewrites the HTML: the signature is found by its text."""
-        job = self._new_job()
-        edited = re.sub(
-            r">\s*<",
-            ">\n  <",
-            str(job.body_html).replace(
-                "<p>Hello</p>", '<p data-oe-version="1.2">Hi</p>'
-            ),
-        )
-        self.assertNotIn(self._signature(self.user_a), edited)
-        job.write({"user_id": self.user_b.id, "body_html": edited})
-        self.assertIn("Hi", job.body_html)
-        self.assertIn("Text written for the sponsor.", job.body_html)
-        self.assertIn(self.user_b.name, job.body_html)
-        self.assertNotIn(self.user_a.name, job.body_html)
+        self.assertEqual(job.body_html, body)
 
     def test_signature_removed_by_hand_is_kept_removed(self):
         job = self._new_job()
         body = "<p>Hello</p><p>No signature here.</p>"
         job.body_html = body
-        job.user_id = self.user_b
+        with Form(job) as form:
+            form.user_id = self.user_b
+            self.assertEqual(str(form.body_html), body)
         self.assertEqual(job.body_html, body)
+
+    def test_last_signature_is_replaced(self):
+        """The signature is the last block: an earlier copy (e.g. a quoted
+        message) is left as it is."""
+        old = "<p>Alice</p>"
+        new = "<p>Bruno</p>"
+        quoted = "<p>Hello</p><blockquote><p>Alice</p></blockquote><p>Text</p>"
+        self.assertEqual(replace_signature(quoted + old, old, new), quoted + new)
+        # Also when found by its text
+        edited = '<p style="margin: 0px;">Alice</p>'
+        self.assertEqual(replace_signature(quoted + edited, old, new), quoted + new)
+
+    def test_signature_rewritten_by_editor_is_found_by_text(self):
+        """The editor rewrites the HTML of the signature as soon as the text
+        is edited: it is found by its text, and only the signature is
+        replaced, the rest of the text is kept as it is."""
+        old = (
+            '<table style="color: red;"><tr><td width="14">Alice&nbsp;Sender'
+            "</td></tr><tr><td><table><tr><td>Compassion</td></tr></table>"
+            "</td></tr></table>"
+        )
+        new = "<table><tr><td>Bruno Sender</td></tr></table>"
+        before = '<p>Hello&nbsp;<b>typed</b></p>\n<p data-oe-version="1.2">Text</p>'
+        after = " after the signature<br>"
+        edited = (
+            '<table><tbody><tr><td style="color: red; width: 14px;">Alice Sender'
+            "</td></tr><tr><td><table><tbody><tr><td>Compassion</td></tr>"
+            "</tbody></table></td></tr></tbody></table>"
+        )
+        self.assertEqual(
+            replace_signature(before + edited + after, old, new),
+            before + new + after,
+        )
+        # Edited by hand: the signature is left as it is
+        body = before + edited.replace("Alice", "Alicia") + after
+        self.assertEqual(replace_signature(body, old, new), body)
+
+    def test_signature_of_several_paragraphs_edited_in_editor(self):
+        old = "<p>Alice</p><p>Compassion</p>"
+        new = "<p>Bruno</p><p>Compassion</p>"
+        body = (
+            "<p>Hello</p><p>Text written for the sponsor.</p>"
+            '<p style="margin: 0px;">Alice</p>\n<p style="margin: 0px;">Compassion</p>'
+        )
+        self.assertEqual(
+            replace_signature(body, old, new),
+            "<p>Hello</p><p>Text written for the sponsor.</p>" + new,
+        )
+        # The paragraphs must follow each other to be the signature
+        body = (
+            '<p style="margin: 0px;">Alice</p><p>Text written for the sponsor.</p>'
+            "<p>Compassion</p>"
+        )
+        self.assertEqual(replace_signature(body, old, new), body)
+
+    def test_sender_change_in_form_after_editing_the_text(self):
+        job = self._new_job()
+        signature = self._signature(self.user_a)
+        # As the editor does: the text is typed in, the signature rewritten
+        edited = (
+            str(job.body_html)
+            .replace("Hello", "Hello, typed in the form")
+            .replace(signature, re.sub(r">\s*<", ">\n  <", signature))
+        )
+        self.assertNotIn(signature, edited)
+        with Form(job) as form:
+            form.body_html = edited
+            form.user_id = self.user_b
+            self.assertIn(self._signature(self.user_b), form.body_html)
+            self.assertNotIn(self.user_a.name, form.body_html)
+            self.assertIn("Hello, typed in the form", form.body_html)
+        self.assertIn(self._signature(self.user_b), job.body_html)
 
     def test_sender_change_in_form_updates_text_before_saving(self):
         job = self._new_job()
@@ -103,44 +160,9 @@ class TestSenderSignature(TransactionCase):
             self.assertIn(self.user_c.name, form.body_html)
             self.assertNotIn(self.user_b.name, form.body_html)
             body_in_form = form.body_html
-            # The onchange did the replacement: saving does not do it again
-            with patch.object(
-                type(job),
-                "_replace_sender_signature",
-                autospec=True,
-                side_effect=lambda job, body, old_user, new_user: body,
-            ) as replace_signature:
-                form.save()
-            replace_signature.assert_not_called()
         self.assertEqual(job.body_html, body_in_form)
         self.assertEqual(job.user_id, self.user_c)
         self.assertIn(self.user_c.name, job.body_html)
         self.assertNotIn(self.user_a.name, job.body_html)
         self.assertNotIn(self.user_b.name, job.body_html)
         self.assertIn("Text written for the sponsor.", job.body_html)
-
-    def test_sender_and_template_changed_together(self):
-        """A new template regenerates the text: it is not replaced by the old
-        text with the new signature."""
-        job = self._new_job()
-        other_config = self.config.copy()
-        job.write({"user_id": self.user_b.id, "config_id": other_config.id})
-        self.assertNotIn("Text written for the sponsor.", job.body_html)
-        self.assertIn(self._signature(self.user_b), job.body_html)
-        self.assertNotIn(self._signature(self.user_a), job.body_html)
-
-    def test_signature_of_several_paragraphs_edited_in_editor(self):
-        old = "<p>Alice</p><p>Compassion</p>"
-        new = "<p>Bruno</p><p>Compassion</p>"
-        # Rewritten by the editor: no exact match, found by its texts
-        body = (
-            "<p>Hello</p><p>Text written for the sponsor.</p>"
-            '<p style="margin: 0px;">Alice</p>\n<p style="margin: 0px;">Compassion</p>'
-        )
-        self.assertEqual(
-            replace_signature(body, old, new),
-            "<p>Hello</p><p>Text written for the sponsor.</p>" + new,
-        )
-        # The paragraphs must follow each other to be the signature
-        body = "<p>Alice</p><p>Text written for the sponsor.</p><p>Compassion</p>"
-        self.assertEqual(replace_signature(body, old, new), body)
