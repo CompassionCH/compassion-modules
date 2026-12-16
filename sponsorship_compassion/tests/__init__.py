@@ -10,6 +10,7 @@
 
 from . import (
     test_SWP_consistency,
+    test_child_pictures,
     test_sponsorship_impact,
     test_project_compassion,
     test_contract_lines_onchange,

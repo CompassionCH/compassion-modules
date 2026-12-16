@@ -33,6 +33,12 @@ class ContractGroup(models.Model):
                 and s.state not in ("terminated", "cancelled")
             )
 
+    def write(self, vals):
+        # A contract takes its company from the group.
+        if "company_id" in vals:
+            self.env["recurring.contract"]._check_sponsorship_details()
+        return super().write(vals)
+
     def _generate_invoices(self):
         # Exclude gifts from regular generation
         result = super(

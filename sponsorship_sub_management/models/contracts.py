@@ -55,7 +55,7 @@ class RecurringContract(models.Model):
     )
     sub_notes = fields.Text("Notes for SUB Sponsorship")
     lifecycle_ids = fields.One2many(related="child_id.lifecycle_ids", readonly=False)
-    child_image = fields.Image(related="child_id.portrait")
+    child_image = fields.Image(related="child_id.portrait", compute_sudo=False)
     user_image = fields.Image(
         related="sds_uid.image_128", max_width=128, max_height=128
     )
@@ -74,6 +74,7 @@ class RecurringContract(models.Model):
         if "sds_state" in vals:
             vals["sds_state_date"] = fields.Datetime.now()
         if "parent_id" in vals:
+            self._check_sponsorship_details()
             self._parent_id_changed(vals["parent_id"])
 
         return super().write(vals)

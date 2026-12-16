@@ -20,7 +20,9 @@ class ChildCompassion(models.Model):
 
     sponsorship_ids = fields.One2many(
         "recurring.contract",
-        compute="_compute_related_contracts",
+        "child_id",
+        domain=[("type", "like", "S")],
+        readonly=True,
         string="Sponsorships",
     )
     company_id = fields.Many2one("res.company", compute="_compute_company")
@@ -39,13 +41,6 @@ class ChildCompassion(models.Model):
     def _compute_has_been_sponsored(self):
         for child in self:
             child.has_been_sponsored = child.sponsorship_ids
-
-    def _compute_related_contracts(self):
-        con_obj = self.env["recurring.contract"]
-        for child in self:
-            child.sponsorship_ids = con_obj.search(
-                [("child_id", "=", child.id), ("type", "like", "S")]
-            )
 
     def _compute_payer(self):
         for child in self:

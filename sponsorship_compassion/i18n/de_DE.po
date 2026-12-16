@@ -1790,6 +1790,12 @@ msgstr ""
 #. module: sponsorship_compassion
 #. odoo-python
 #: code:addons/sponsorship_compassion/models/contracts.py:0
+msgid "You cannot change these sponsorship details."
+msgstr "Du kannst diese Angaben zur Patenschaft nicht ändern."
+
+#. module: sponsorship_compassion
+#. odoo-python
+#: code:addons/sponsorship_compassion/models/contracts.py:0
 msgid "You cannot delete a validated sponsorship."
 msgstr "Du kannst eine bestätigte Patenschaft nicht löschen."
 

@@ -29,7 +29,7 @@
 # pylint: disable=C8101
 {
     "name": "Compassion Sponsorships",
-    "version": "18.0.1.1.0",
+    "version": "18.0.1.1.1",
     "category": "Compassion",
     "author": "Compassion CH",
     "license": "AGPL-3",
@@ -48,6 +48,7 @@
     "data": [
         "security/ir.model.access.csv",
         "security/security.xml",
+        "security/child_pictures.xml",
         "views/invoice_line_view.xml",
         "views/res_partner_view.xml",
         "views/sponsorship_contract_view.xml",
