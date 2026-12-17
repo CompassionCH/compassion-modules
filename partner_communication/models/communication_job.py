@@ -493,7 +493,10 @@ class CommunicationJob(models.Model):
                     max_retries=1,
                     description="Autosend communication",
                     channel="root.partner_communication",
-                    identity_key=f"{self._name}.send.{job.config_id.id}+{job.partner_id.id}",
+                    identity_key=(
+                        f"{self._name}.send.{job.config_id.id}"
+                        f"+{job.partner_id.id}+{job.company_id.id}"
+                    ),
                 )
 
         return updated + created
@@ -1007,7 +1010,12 @@ class CommunicationJob(models.Model):
             # Subscribe author to thread, so that the reply
             # notifies the author.
             self.message_subscribe(self.user_id.partner_id.ids)
-            self._job_sent("digital")
+            if self.env.context.get("communication_test"):
+                # A test sent from the generation wizard: no effect on the
+                # objects of the communication (see _job_sent overrides)
+                self.write({"state": "done", "sent_date": fields.Datetime.now()})
+            else:
+                self._job_sent("digital")
         else:
             raise UserError(
                 _("Error sending e-mail: %s") % self.email_id.failure_reason
