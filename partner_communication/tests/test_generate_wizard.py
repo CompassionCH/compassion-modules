@@ -66,4 +66,5 @@ class TestGenerateWizard(TransactionCase):
         with patch.object(job_class, "create", return_value=jobs):
             created = wizard.create_communication(vals, {"force_language": "en_US"})
         self.assertEqual(created, jobs)
+        wizard.invalidate_recordset()
         self.assertEqual(wizard.communication_ids, jobs)
