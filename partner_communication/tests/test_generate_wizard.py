@@ -34,7 +34,25 @@ class TestGenerateWizard(TransactionCase):
     def test_rule_that_creates_one_communication_per_office(self):
         """A country module may split a communication between its offices."""
         partner = self.env["res.partner"].create({"name": "Recipient"})
-        config = self.env.ref("partner_communication.default_communication")
+        template = self.env["mail.template"].create(
+            {
+                "name": "Rule of two offices",
+                "model_id": self.env.ref(
+                    "partner_communication.model_partner_communication_job"
+                ).id,
+                "subject": "Hello",
+                "body_html": "<p>Hello</p>",
+            }
+        )
+        config = self.env["partner.communication.config"].create(
+            {
+                "name": "Rule of two offices",
+                "model_id": self.env.ref("base.model_res_partner").id,
+                "send_mode": "digital",
+                "email_template_id": template.id,
+                "forbid_merging": True,
+            }
+        )
         wizard = self.env["partner.communication.generate.wizard"].create(
             {"model_id": config.id}
         )
