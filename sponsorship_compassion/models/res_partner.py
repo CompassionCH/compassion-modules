@@ -96,7 +96,9 @@ class ResPartner(models.Model):
     is_church = fields.Boolean(
         string="Is a Church", compute="_compute_is_church", store=True
     )
-    church_member_count = fields.Integer(compute="_compute_is_church", store=True)
+    church_member_count = fields.Integer(
+        compute="_compute_church_member_count", store=True
+    )
     church_id = fields.Many2one(
         "res.partner",
         "Church",
@@ -225,7 +227,7 @@ class ResPartner(models.Model):
         # 4. Return a valid Odoo domain.
         return [("id", "in", partner_ids)]
 
-    @api.depends("category_id", "member_ids")
+    @api.depends("category_id")
     def _compute_is_church(self):
         """Tell if the given Partners are Church Partners
         (by looking at their categories)."""
@@ -242,8 +244,20 @@ class ResPartner(models.Model):
             if church_category in record.category_id:
                 is_church = True
 
-            record.church_member_count = len(record.member_ids)
             record.is_church = is_church
+
+    @api.depends("member_ids", "member_ids.type")
+    def _compute_church_member_count(self):
+        for record in self:
+            record.church_member_count = len(record._get_counted_church_members())
+
+    def _get_counted_church_members(self):
+        """Members of the church that count as one member each: only the
+        contacts. The other addresses of someone (invoice, delivery, other,
+        e-mail alias) are not other members. Extend it with the
+        @api.depends of _compute_church_member_count."""
+        self.ensure_one()
+        return self.member_ids.filtered(lambda p: p.type == "contact")
 
     def _compute_gmc_gender(self):
         male = "Male"
