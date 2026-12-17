@@ -52,7 +52,6 @@
         "views/res_partner_view.xml",
         "views/sponsorship_contract_view.xml",
         "views/generate_gift_view.xml",
-        "views/account_invoice_split_wizard_view.xml",
         "views/child_view.xml",
         "views/contracts_report_view.xml",
         "views/gmc_message_view.xml",
