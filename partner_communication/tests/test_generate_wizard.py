@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 from odoo.tests.common import TransactionCase
 
 
@@ -28,3 +30,22 @@ class TestGenerateWizard(TransactionCase):
             )
             self.assertFalse(communication)
         self.assertFalse(wizard.communication_ids)
+
+    def test_rule_that_creates_one_communication_per_office(self):
+        """A country module may split a communication between its offices."""
+        partner = self.env["res.partner"].create({"name": "Recipient"})
+        config = self.env.ref("partner_communication.default_communication")
+        wizard = self.env["partner.communication.generate.wizard"].create(
+            {"model_id": config.id}
+        )
+        vals = {
+            "partner_id": partner.id,
+            "object_ids": partner.id,
+            "config_id": config.id,
+        }
+        job_class = self.registry["partner.communication.job"]
+        jobs = self.env["partner.communication.job"].create([vals, vals])
+        with patch.object(job_class, "create", return_value=jobs):
+            created = wizard.create_communication(vals, {"force_language": "en_US"})
+        self.assertEqual(created, jobs)
+        self.assertEqual(wizard.communication_ids, jobs)

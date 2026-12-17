@@ -235,15 +235,21 @@ class GenerateCommunicationWizard(models.TransientModel):
         )
         if test_partner:
             return self._create_test_communication(vals, options, test_partner)
-        communication = (
+        communications = (
             self.env["partner.communication.job"]
             .with_context(skip_interaction_fetch=True)
             .create(vals)
         )
-        if not communication:
-            # No communication is created from an inactive rule.
-            return communication
-        force_language = options.get("force_language")
+        # An inactive rule creates none, and a country module may create one per
+        # office of the recipient.
+        for communication in communications:
+            self._finish_communication(communication, options.get("force_language"))
+        return communications
+
+    @api.model
+    def _finish_communication(self, communication, force_language=False):
+        """Write the text in the chosen language and link the communication to the
+        wizard."""
         if force_language:
             template = communication.email_template_id.with_context(
                 lang=force_language, salutation_language=force_language
@@ -272,7 +278,6 @@ class GenerateCommunicationWizard(models.TransientModel):
             """,
                 (self.id, communication.id),
             )
-        return communication
 
     @api.model
     def _create_test_communication(self, vals, options, test_partner):
