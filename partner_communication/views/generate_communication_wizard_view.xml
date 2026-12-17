@@ -5,6 +5,7 @@
         <field name="arch" type="xml">
             <form>
                 <field name="state" invisible="1" />
+                <field name="communication_count" invisible="1" />
                 <sheet>
                     <group invisible="state != 'edit'" name="template">
                         <field name="model_id" />
@@ -38,6 +39,20 @@
             />
                         <field name="scheduled_date" />
                     </group>
+                    <group
+            invisible="state != 'test'"
+            string="Send a test"
+            name="test"
+          >
+                        <field
+              name="test_partner_id"
+              required="state == 'test'"
+              options="{'no_create': True}"
+            />
+                        <div colspan="2" class="text-muted">
+                            The communication is generated for the selected partner, in their language, but its e-mail is sent to this partner only.
+                        </div>
+                    </group>
                     <div invisible="state != 'generation'">
                         <p
             >The communications are being generated! You can track here the progress by clicking the reload button, or close the wizard.</p>
@@ -53,6 +68,34 @@
             class="oe_highlight"
             icon="fa-cog"
             invisible="state != 'edit'"
+          />
+                    <button
+            name="send_test"
+            string="Send a test"
+            type="object"
+            icon="fa-flask"
+            invisible="state != 'edit' or communication_count != 1"
+          />
+                    <button
+            string="Send a test"
+            icon="fa-flask"
+            disabled="1"
+            title="A test can only be sent when the selection generates a single communication."
+            invisible="state != 'edit' or communication_count == 1"
+          />
+                    <button
+            name="generate_test"
+            string="Send the test"
+            type="object"
+            class="oe_highlight"
+            icon="fa-paper-plane"
+            invisible="state != 'test'"
+          />
+                    <button
+            name="back_to_edit"
+            string="Back"
+            type="object"
+            invisible="state != 'test'"
           />
                     <button
             name="reload"
@@ -71,7 +114,7 @@
                     <button
             string="Cancel"
             special="cancel"
-            invisible="state != 'edit'"
+            invisible="state not in ('edit', 'test')"
           />
                 </footer>
             </form>
