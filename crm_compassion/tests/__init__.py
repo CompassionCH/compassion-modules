@@ -12,5 +12,6 @@ from . import (
     test_crm_compassion,
     test_event_analytic,
     test_event_campaign,
+    test_event_from_lead,
     test_migration_expenses,
 )

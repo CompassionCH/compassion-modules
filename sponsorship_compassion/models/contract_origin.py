@@ -144,10 +144,8 @@ class ContractOrigin(models.Model):
                 with self.env.cr.savepoint():
                     result += super().create(vals)
             except IntegrityError as error:
-                # Find the origin
+                # The savepoint undid the insert: find the origin
                 logger.error(str(error))
-                self.env.cr.rollback()
-                self.env.clear()
                 origin = self._find_same_origin(vals)
                 if origin:
                     result += origin

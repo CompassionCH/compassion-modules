@@ -14,6 +14,7 @@ from datetime import datetime, timedelta
 from odoo import _, api, exceptions, fields, models
 from odoo.exceptions import ValidationError
 from odoo.tools import html2plaintext
+from odoo.tools.misc import clean_context
 
 _logger = logging.getLogger(__name__)
 
@@ -338,28 +339,31 @@ class EventCompassion(models.Model):
             event_year = str(start_dt.year if start_dt else datetime.today().year)
             event_name = vals.get("name", "0000")
             if event_name[-4:] == event_year:
-                vals["name"] = event_name[:-4]
+                vals["name"] = event_name[:-4].rstrip()
             elif event_name[-2:] == event_year[-2:]:
-                vals["name"] = event_name[:-2]
+                vals["name"] = event_name[:-2].rstrip()
             if not vals.get("hold_start_date") and start_dt:
                 vals["hold_start_date"] = self.compute_hold_start_date(start=start_dt)
 
         events = super().create(vals_list)
 
-        calendar_obj = self.env["calendar.event"].with_context(default_start_date=None)
+        # The defaults of the event form (e.g. default_name given by the
+        # opportunity) must not apply to the records created for the event.
+        env = self.env(context=clean_context(self.env.context))
+        calendar_obj = env["calendar.event"].with_context(default_start_date=None)
 
-        for event in events:
+        for event in events.with_env(env):
             event.with_context(no_sync=True)._ensure_utm()
             plan = event._get_analytic_plan()
             analytic_id = (
-                self.env["account.analytic.account"]
+                env["account.analytic.account"]
                 .create(dict(event._get_analytic_vals(), plan_id=plan.id))
                 .id
                 if plan
                 else False
             )
             origin_id = (
-                self.env["recurring.contract.origin"]
+                env["recurring.contract.origin"]
                 .create(event._get_origin_vals(analytic_id))
                 .id
             )
