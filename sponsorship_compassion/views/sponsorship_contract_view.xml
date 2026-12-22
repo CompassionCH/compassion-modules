@@ -313,6 +313,7 @@
                                 <field name="create_date" optional="hide" />
                                 <field name="start_date" />
                                 <field name="end_date" />
+                                <field name="end_reason_id" optional="show" />
                                 <field name="payment_mode_id" optional="hide" />
                                 <field name="group_freq" optional="hide" />
                                 <field
