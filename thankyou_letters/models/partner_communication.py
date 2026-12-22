@@ -63,6 +63,21 @@ class PartnerCommunication(models.Model):
         default_vals.extend(["print_subject", "print_header", "show_signature"])
         return super()._get_default_vals(vals, default_vals)
 
+    def write(self, vals):
+        res = super().write(vals)
+        # These options change the space left for the text. The text and the send mode
+        # already trigger a page count in the parent.
+        layout_options = {
+            "success_story_id",
+            "print_header",
+            "print_subject",
+            "show_signature",
+        }
+        counted = vals.get("body_html") or vals.get("send_mode") == "physical"
+        if layout_options & vals.keys() and not counted:
+            self.filtered(lambda job: job.state == "pending").count_pdf_page()
+        return res
+
     ##########################################################################
     #                             PUBLIC METHODS                             #
     ##########################################################################
@@ -107,7 +122,8 @@ class PartnerCommunication(models.Model):
         """
         for job in self:
             if not job.success_story_id.only_when_chosen:
-                job.set_success_story()
+                # The pages are counted once, after the refresh
+                job.with_context(skip_pdf_count=True).set_success_story()
         super().refresh_text()
         return True
 

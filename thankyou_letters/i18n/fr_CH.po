@@ -1197,3 +1197,15 @@ msgid "User-selected invoices for communication generation."
 msgstr ""
 "Factures sélectionnées par l'utilisateur pour la génération de "
 "communications."
+
+#. module: thankyou_letters
+#: model_terms:ir.ui.view,arch_db:thankyou_letters.communication_job_form_thankyou
+msgid ""
+"The text is too long for a letter with a success story: it moves to a "
+"second page and prints over the letterhead. Shorten the text or remove "
+"empty lines, then save to check again."
+msgstr ""
+"Le texte est trop long pour une lettre avec une histoire de réussite : il "
+"passe sur une deuxième page et s'imprime par-dessus l'en-tête. Raccourcis "
+"le texte ou supprime des lignes vides, puis enregistre pour vérifier à "
+"nouveau."

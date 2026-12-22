@@ -7,6 +7,15 @@
       ref="partner_communication.communication_job_form"
     />
         <field name="arch" type="xml">
+            <!-- Text and side story can't be split: when they don't fit under the
+                 address, they move to page 2 and cover the pre-printed letterhead -->
+            <sheet position="before">
+                <div
+          class="alert alert-warning mb-0"
+          role="alert"
+          invisible="state != 'pending' or not success_story_id or pdf_page_count &lt; 2"
+        >The text is too long for a letter with a success story: it moves to a second page and prints over the letterhead. Shorten the text or remove empty lines, then save to check again.</div>
+            </sheet>
             <field name="auto_send" position="after">
                 <field name="success_story_id" />
                 <field name="success_sentence_id" />

@@ -1082,3 +1082,14 @@ msgstr "Utilizzata"
 msgid "User-selected invoices for communication generation."
 msgstr ""
 "Fatture selezionate dall'utente per la generazione della comunicazione."
+
+#. module: thankyou_letters
+#: model_terms:ir.ui.view,arch_db:thankyou_letters.communication_job_form_thankyou
+msgid ""
+"The text is too long for a letter with a success story: it moves to a "
+"second page and prints over the letterhead. Shorten the text or remove "
+"empty lines, then save to check again."
+msgstr ""
+"Il testo è troppo lungo per una lettera con una storia di successo: passa "
+"a una seconda pagina e viene stampato sopra l'intestazione. Accorcia il "
+"testo o elimina le righe vuote, poi salva per ricontrollare."

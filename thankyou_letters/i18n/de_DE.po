@@ -1148,3 +1148,14 @@ msgstr "Verwendet"
 #: model:ir.model.fields,help:thankyou_letters.field_partner_communication_generate_wizard__selected_move_line_ids
 msgid "User-selected invoices for communication generation."
 msgstr "Vom Benutzer ausgewählte Rechnungen für die Mitteilungserstellung."
+
+#. module: thankyou_letters
+#: model_terms:ir.ui.view,arch_db:thankyou_letters.communication_job_form_thankyou
+msgid ""
+"The text is too long for a letter with a success story: it moves to a "
+"second page and prints over the letterhead. Shorten the text or remove "
+"empty lines, then save to check again."
+msgstr ""
+"Der Text ist zu lang für einen Brief mit Erfolgsgeschichte: Er rutscht auf"
+" eine zweite Seite und wird über den Briefkopf gedruckt. Kürze den Text "
+"oder entferne leere Zeilen und speichere, um es erneut zu prüfen."
