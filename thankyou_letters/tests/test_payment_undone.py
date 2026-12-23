@@ -176,7 +176,8 @@ class TestPaymentUndone(ThankYouCase):
 
     def test_invoice_in_payment_keeps_letter(self):
         """The bank line of the payment is no longer matched: the invoice waits
-        for it, still reconciled with the payment."""
+        for it, still reconciled with the payment. The letter is cancelled when
+        the payment is undone too."""
         invoice = self._thanked_invoice(50)
         letter = invoice.communication_id
 
@@ -188,6 +189,9 @@ class TestPaymentUndone(ThankYouCase):
             self.assertEqual(invoice.payment_state, "in_payment")
             self._run_jobs()
         self.assertEqual(self._letters(), letter)
+        self._undo_payment(invoice)
+        self._run_jobs()
+        self.assertFalse(self._letters())
 
     def test_sent_letter_is_kept(self):
         invoice = self._thanked_invoice(50)

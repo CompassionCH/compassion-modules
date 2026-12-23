@@ -60,9 +60,9 @@ class AccountInvoice(models.Model):
         """When a paid invoice is open again, remove it from its thank you
         letter not sent yet. One job for all the invoices: a payment can cover
         several donations of the same letter."""
-        paid = self.filtered(lambda move: move.id and move.payment_state == "paid")
+        received = self.filtered(lambda move: move.id and move._is_donation_received())
         res = super()._compute_payment_state()
-        reopened = paid.filtered(
+        reopened = received.filtered(
             lambda move: not move._is_donation_received()
             and move.communication_id.state in ("pending", "call", "failure")
         )
