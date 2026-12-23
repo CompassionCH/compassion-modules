@@ -1,0 +1,88 @@
+// Loaded before Odoo's own variables: their !default keeps the values set here.
+// Odoo's Sass functions are not defined yet, so use plain values only.
+
+// Palette
+$cp-action: #2a5eec;
+$cp-action-hover: #1d42a5;
+$cp-action-subtle: #e9effd;
+$cp-dark-blue: #11265e;
+$cp-text: #121a1a;
+$cp-text-secondary: #494f61;
+$cp-text-placeholder: #5f667b;
+$cp-surface: #ffffff;
+$cp-canvas: #f6f8f8;
+$cp-neutral-subtle: #eceef3;
+$cp-line: #d2d5df;
+$cp-success: #235339;
+$cp-success-subtle: #edf6dc;
+$cp-info: $cp-action-hover;
+$cp-info-subtle: $cp-action-subtle;
+$cp-warning: #6c3813;
+$cp-warning-subtle: #fff2ad;
+$cp-warning-solid: #fdb518;
+$cp-danger: #a50f25;
+$cp-danger-subtle: #fac6d2;
+
+// Brand and actions
+$o-brand-odoo: $cp-dark-blue;
+$o-brand-primary: $cp-action;
+$o-main-link-color: $cp-action;
+$o-navbar-border-bottom: 0;
+$o-navbar-badge-bg: $cp-surface;
+$o-navbar-badge-color: $cp-dark-blue;
+
+// Neutrals. The print bundle sets its own before this file: !default keeps them.
+$o-gray-100: $cp-canvas !default;
+$o-gray-200: $cp-neutral-subtle !default;
+$o-gray-300: $cp-line !default;
+$o-gray-600: $cp-text-placeholder !default;
+$o-gray-700: $cp-text-secondary !default;
+$o-gray-800: $cp-text !default;
+$o-gray-900: $cp-text !default;
+$o-main-text-color: $cp-text !default;
+$o-main-headings-color: $cp-text !default;
+$o-main-color-muted: $cp-text-secondary !default;
+$input-placeholder-color: $cp-text-placeholder !default;
+
+// States
+$o-success: $cp-success;
+$o-info: $cp-info;
+$o-warning: $cp-warning-solid;
+$o-danger: $cp-danger;
+$o-theme-text-colors: (
+  "success": $cp-success,
+  "info": $cp-info,
+  "warning": $cp-warning,
+  "danger": $cp-danger,
+);
+
+// Selection
+$o-component-active-bg: $cp-action-subtle;
+$o-component-active-border: $cp-action;
+$o-list-group-active-bg: $cp-action-subtle;
+
+// Buttons: one solid blue, the others white with a line
+$o-btns-bs-override: (
+  "primary": (
+    background: $cp-action,
+    border: $cp-action,
+    color: $cp-surface,
+    hover-background: $cp-action-hover,
+    hover-border: $cp-action-hover,
+    hover-color: $cp-surface,
+    active-background: $cp-dark-blue,
+    active-border: $cp-dark-blue,
+    active-color: $cp-surface,
+  ),
+  "secondary": (
+    background: $cp-surface,
+    border: $cp-line,
+    color: $cp-text,
+    hover-background: $cp-neutral-subtle,
+    hover-border: $cp-line,
+    hover-color: $cp-text,
+    active-background: $cp-action-subtle,
+    active-border: $cp-action,
+    active-color: $cp-text,
+  ),
+);
