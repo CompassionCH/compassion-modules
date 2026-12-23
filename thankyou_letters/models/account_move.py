@@ -56,26 +56,39 @@ class AccountInvoice(models.Model):
         self.filtered("communication_id").cancel_thankyou_letter()
         return res
 
-    def _compute_amount(self):
-        """When invoice is open again, remove it from donation receipt."""
-        # Computes values before treatments
-        res = super()._compute_amount()
-        super()._compute_payment_state()
-        payment_states = self.mapped("payment_state")
-        new_payment_states = self.mapped("payment_state")
-        for i, state in enumerate(payment_states):
-            invoice = self[i]
-            if (
-                state == "paid"
-                and new_payment_states[i] != "paid"
-                and invoice.communication_id.state == "pending"
-            ):
-                invoice.with_delay_sh(
-                    "cancel_thankyou_letter",
-                    channel="root.thankyou_letters",
-                    priority=50,
-                )
+    def _compute_payment_state(self):
+        """When a paid invoice is open again, remove it from its thank you
+        letter not sent yet. One job for all the invoices: a payment can cover
+        several donations of the same letter."""
+        received = self.filtered(lambda move: move.id and move._is_donation_received())
+        res = super()._compute_payment_state()
+        reopened = received.filtered(
+            lambda move: not move._is_donation_received()
+            and move.communication_id.state in ("pending", "call", "failure")
+        )
+        if reopened:
+            reopened.with_delay_sh(
+                "_cancel_unpaid_thankyou_letter",
+                channel="root.thankyou_letters",
+                priority=50,
+            )
         return res
+
+    def _is_donation_received(self):
+        """Whether the donor can be thanked. An invoice in payment is received:
+        it is only waiting for its bank line. A journal entry has no payment."""
+        self.ensure_one()
+        return not self.is_invoice(include_receipts=True) or self.payment_state in (
+            "paid",
+            "in_payment",
+        )
+
+    def _cancel_unpaid_thankyou_letter(self):
+        """Queued when invoices are open again. The ones paid again before the
+        job runs keep their letter, the deleted ones are skipped."""
+        self.exists().filtered(
+            lambda move: not move._is_donation_received()
+        ).cancel_thankyou_letter()
 
     def group_by_partner(self):
         """Returns a dict with {partner_id: invoices}"""
@@ -128,8 +141,8 @@ class AccountInvoice(models.Model):
         """Delete the pending thank you of these entries and queue a new one
         for the donations of the other entries it was also for, which are
         still posted. Called by button_draft (and through it button_cancel,
-        unlink of posted entries, action_draft of payments) and queued by
-        _compute_amount.
+        unlink of posted entries, action_draft of payments) and by the job
+        queued by _compute_payment_state.
         """
         lines = self.line_ids
         # One thank you per recipient, but the entry points to the last one:

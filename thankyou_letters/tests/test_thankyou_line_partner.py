@@ -11,11 +11,11 @@ from unittest.mock import patch
 from odoo import Command
 from odoo.tests import tagged
 
-from odoo.addons.account.tests.common import AccountTestInvoicingCommon
+from .common import ThankYouCase
 
 
 @tagged("post_install", "-at_install")
-class TestThankYouLinePartner(AccountTestInvoicingCommon):
+class TestThankYouLinePartner(ThankYouCase):
     """T3707: the donation line of a bank booking can have no partner, or a
     contact of the donor. The thank you goes to the partner of the move.
     """

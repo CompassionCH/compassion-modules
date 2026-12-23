@@ -11,11 +11,11 @@ from unittest.mock import patch
 from odoo import Command
 from odoo.tests import tagged
 
-from odoo.addons.account.tests.common import AccountTestInvoicingCommon
+from .common import ThankYouCase
 
 
 @tagged("post_install", "-at_install")
-class TestThankYouDeletedLine(AccountTestInvoicingCommon):
+class TestThankYouDeletedLine(ThankYouCase):
     """A donation line can be deleted while its thank you is pending, e.g.
     when the bank statement line it was booked on is reconciled again. The
     thank you must then forget it, or its text can no longer be rendered.

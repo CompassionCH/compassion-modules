@@ -93,11 +93,15 @@ class AccountInvoiceLine(models.Model):
     def generate_thank_you_job(self):
         """Queued thank you. The lines can be deleted before the job runs,
         e.g. when their bank statement line is reconciled again: the new
-        lines have their own job, so the deleted ones are skipped.
+        lines have their own job, so the deleted ones are skipped. So are the
+        lines of an invoice whose payment was undone in the meantime.
         """
         lines = self.exists()
         if not lines:
             return "Donation lines deleted since the job was queued"
+        lines = lines.filtered(lambda line: line.move_id._is_donation_received())
+        if not lines:
+            return "Payment undone since the job was queued"
         return lines.generate_thank_you()
 
     def generate_thank_you(self):
