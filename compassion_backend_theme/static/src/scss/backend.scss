@@ -1,0 +1,48 @@
+// Badges: a pale tint with dark text, so a long list of statuses stays readable.
+// !important is needed because Odoo's text-bg-* classes use it.
+@mixin cp-badge($background, $color) {
+  background-color: $background !important;
+  color: $color !important;
+}
+
+.o_field_badge .badge {
+  font-weight: $o-font-weight-medium;
+
+  &.text-bg-success {
+    @include cp-badge($cp-success-subtle, $cp-success);
+  }
+  &.text-bg-info {
+    @include cp-badge($cp-info-subtle, $cp-info);
+  }
+  &.text-bg-warning {
+    @include cp-badge($cp-warning-subtle, $cp-warning);
+  }
+  &.text-bg-danger {
+    @include cp-badge($cp-danger-subtle, $cp-danger);
+  }
+  &.text-bg-300 {
+    @include cp-badge($cp-neutral-subtle, $cp-text-secondary);
+  }
+}
+
+// Column headers and field labels are quieter than the data they name.
+.o_list_renderer .o_list_table thead th,
+.o_form_view .o_form_label:not(.o_field_invalid) {
+  color: $cp-text-secondary;
+}
+
+// 22px with Odoo's 16px root size. Headings inside rich text keep their own size.
+.o_form_view .oe_title h1 {
+  font-size: 1.375rem;
+}
+
+.o-form-buttonbox {
+  --o-stat-text-color: #{$cp-text};
+  --o-stat-button-color: #{$cp-text-secondary};
+}
+
+.o_web_client .btn:focus-visible {
+  outline: 2px solid $cp-action;
+  outline-offset: 1px;
+  box-shadow: none;
+}
