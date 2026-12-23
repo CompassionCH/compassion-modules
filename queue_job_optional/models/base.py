@@ -2,6 +2,8 @@ from datetime import timedelta
 
 from odoo import SUPERUSER_ID, fields, models
 
+from .queue_job_replacement import DEFAULT_PRIORITY
+
 
 class Base(models.AbstractModel):
     """The base model, which is implicitly inherited by all models.
@@ -105,7 +107,7 @@ class Base(models.AbstractModel):
                     job = job.create(vals)
             else:
                 job = self.env["queue.job.replacement"].sudo().create(create_vals)
-            if delay_args.get("priority", 100) < 100:
+            if delay_args.get("priority", DEFAULT_PRIORITY) < 100:
                 # Immediate trigger for jobs with high priority
                 self.env.ref(
                     "queue_job_optional.ir_cron_queue_job_replacement_process"

@@ -9,6 +9,9 @@ from odoo.tools.safe_eval import safe_eval, wrap_module
 
 _logger = logging.getLogger(__name__)
 
+# Same default as OCA queue_job: a job without a priority goes before bulk work
+DEFAULT_PRIORITY = 10
+
 _LOCALS_DICT = {"datetime": wrap_module(__import__("datetime"), ["date", "datetime"])}
 
 
@@ -30,7 +33,7 @@ class QueueJobReplacement(models.Model):
     start_date = fields.Datetime(index=True)
     end_date = fields.Datetime(index=True)
     description = fields.Char()
-    priority = fields.Integer(default=100, required=True, index=True)
+    priority = fields.Integer(default=DEFAULT_PRIORITY, required=True, index=True)
     channel = fields.Char()
     identity_key = fields.Char()
     job_result = fields.Text()
