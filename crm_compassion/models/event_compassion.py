@@ -13,6 +13,7 @@ from datetime import datetime, timedelta
 
 from odoo import _, api, exceptions, fields, models
 from odoo.exceptions import ValidationError
+from odoo.osv import expression
 from odoo.tools import html2plaintext
 from odoo.tools.misc import clean_context
 
@@ -205,11 +206,8 @@ class EventCompassion(models.Model):
                 )
             event.expense_line_ids = expenses
 
-    def _income_domain(self):
-        """Income of the events: paid customer invoice lines without
-        sponsorship. Searched in the database: an event can have thousands of
-        invoice lines, and each invoice line linked to the event recomputes
-        its income."""
+    def _invoice_income_domain(self):
+        """Paid customer invoice lines of the events, without sponsorship."""
         return [
             ("event_id", "in", self._origin.ids),
             ("payment_state", "=", "paid"),
@@ -217,9 +215,33 @@ class EventCompassion(models.Model):
             ("move_id.move_type", "=", "out_invoice"),
         ]
 
+    def _bank_income_domain(self):
+        """Lines of the events booked on an income account directly from a bank
+        statement line, without invoice nor sponsorship. The money is received,
+        but such an entry never gets the paid state. A refund (debit) is left
+        out: its negative analytic line already makes it an expense."""
+        return [
+            ("event_id", "in", self._origin.ids),
+            ("contract_id", "=", False),
+            ("move_id.move_type", "=", "entry"),
+            ("move_id.statement_line_id", "!=", False),
+            ("parent_state", "=", "posted"),
+            ("account_id.account_type", "in", ("income", "income_other")),
+            ("balance", "<", 0.0),
+        ]
+
+    def _income_domain(self):
+        """Income of the events: paid invoices and bank lines. Searched in the
+        database: an event can have thousands of invoice lines, and each invoice
+        line linked to the event recomputes its income."""
+        return expression.OR(
+            [self._invoice_income_domain(), self._bank_income_domain()]
+        )
+
     @api.depends(
         "invoice_line_ids",
         "invoice_line_ids.payment_state",
+        "invoice_line_ids.parent_state",
         "invoice_line_ids.contract_id",
     )
     def _compute_income_lines(self):
@@ -245,18 +267,35 @@ class EventCompassion(models.Model):
         for event in self:
             event.total_expense = -totals.get(event.analytic_id.id, 0.0)
 
-    @api.depends("invoice_line_ids", "invoice_line_ids.payment_state")
+    @api.depends(
+        "invoice_line_ids",
+        "invoice_line_ids.payment_state",
+        "invoice_line_ids.parent_state",
+    )
     def _compute_income(self):
-        totals = {}
+        """The amount of a bank line is its balance, negative for a donation:
+        it has no unit price."""
+        invoiced = {}
+        received = {}
         if self._origin:
-            groups = self.env["account.move.line"]._read_group(
-                self._income_domain(),
-                groupby=["event_id"],
-                aggregates=["price_subtotal:sum"],
+            line_obj = self.env["account.move.line"]
+            invoiced = dict(
+                line_obj._read_group(
+                    self._invoice_income_domain(),
+                    groupby=["event_id"],
+                    aggregates=["price_subtotal:sum"],
+                )
             )
-            totals = {event.id: amount for event, amount in groups}
+            received = dict(
+                line_obj._read_group(
+                    self._bank_income_domain(),
+                    groupby=["event_id"],
+                    aggregates=["balance:sum"],
+                )
+            )
         for event in self:
-            event.total_income = totals.get(event._origin.id, 0.0)
+            origin = event._origin
+            event.total_income = invoiced.get(origin, 0.0) - received.get(origin, 0.0)
 
     @api.depends("total_income", "total_expense")
     def _compute_balance(self):
