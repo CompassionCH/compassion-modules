@@ -88,6 +88,9 @@ class RestController(http.Controller):
         data, fname = _get_data(correspondence)
         headers = Headers()
         headers.add("Content-Disposition", content_disposition(fname, disposition))
+        if data:
+            # MyCompassion loads the letter behind an animation, then opens it
+            headers.add("Cache-Control", "private, max-age=300")
         return Response(data or "No data", content_type=content_type, headers=headers)
 
     @http.route("/b2s_image/child", type="http", auth="user", methods=["GET"])
