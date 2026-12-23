@@ -9,11 +9,15 @@
 from unittest.mock import patch
 
 from odoo import fields
-from odoo.tests import TransactionCase, tagged
+from odoo.tests import tagged
+
+from odoo.addons.account.models.account_move import AccountMove
+
+from .common import ThankYouCase
 
 
 @tagged("post_install", "-at_install")
-class TestPaymentUndone(TransactionCase):
+class TestPaymentUndone(ThankYouCase):
     """A donor is not thanked for a donation whose payment is undone before the
     thank you is sent."""
 
@@ -23,9 +27,7 @@ class TestPaymentUndone(TransactionCase):
         cls.env["thankyou.config"].create(
             {"min_donation_amount": 0, "send_mode": "digital"}
         )
-        cls.journal = cls.env["account.journal"].create(
-            {"name": "Payment undone bank", "code": "TPUN", "type": "bank"}
-        )
+        cls.journal = cls.company_data["default_journal_bank"]
         cls.donor = cls.env["res.partner"].create(
             {"name": "Payment undone donor", "country_id": cls.env.ref("base.ch").id}
         )
@@ -140,6 +142,52 @@ class TestPaymentUndone(TransactionCase):
         self.assertEqual(len(letter), 1)
         self.assertEqual(letter.get_objects(), kept.invoice_line_ids)
         self.assertEqual(kept.communication_id, letter)
+
+    def test_donations_of_one_letter_undone_together(self):
+        invoices = self._thanked_invoice(50) | self._thanked_invoice(30)
+        self.assertEqual(len(invoices.communication_id), 1)
+        self._receivable(invoices).remove_move_reconcile()
+        self._run_jobs()
+        self.assertEqual(set(invoices.mapped("payment_state")), {"not_paid"})
+        self.assertFalse(self._letters())
+
+    def test_payment_undone_before_the_letter_is_written(self):
+        invoice = self._invoice(50)
+        self._pay(invoice)
+        self._undo_payment(invoice)
+        self._run_jobs()
+        self.assertFalse(self._letters())
+
+    def test_letter_in_failure_is_cancelled(self):
+        invoice = self._thanked_invoice(50)
+        invoice.communication_id.state = "failure"
+        self._undo_payment(invoice)
+        self._run_jobs()
+        self.assertFalse(self._letters())
+
+    def test_invoice_deleted_before_the_cancellation(self):
+        invoice = self._thanked_invoice(50)
+        self._undo_payment(invoice)
+        self.env.flush_all()
+        invoice.button_draft()
+        invoice.with_context(force_delete=True).unlink()
+        self._run_jobs()
+        self.assertFalse(self._letters())
+
+    def test_invoice_in_payment_keeps_letter(self):
+        """The bank line of the payment is no longer matched: the invoice waits
+        for it, still reconciled with the payment."""
+        invoice = self._thanked_invoice(50)
+        letter = invoice.communication_id
+
+        def compute_in_payment(moves):
+            moves.payment_state = "in_payment"
+
+        with patch.object(AccountMove, "_compute_payment_state", compute_in_payment):
+            self.env.add_to_compute(invoice._fields["payment_state"], invoice)
+            self.assertEqual(invoice.payment_state, "in_payment")
+            self._run_jobs()
+        self.assertEqual(self._letters(), letter)
 
     def test_sent_letter_is_kept(self):
         invoice = self._thanked_invoice(50)

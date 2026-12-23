@@ -57,27 +57,37 @@ class AccountInvoice(models.Model):
         return res
 
     def _compute_payment_state(self):
-        """When a paid invoice is open again, remove it from its pending thank
-        you letter."""
+        """When a paid invoice is open again, remove it from its thank you
+        letter not sent yet. One job for all the invoices: a payment can cover
+        several donations of the same letter."""
         paid = self.filtered(lambda move: move.id and move.payment_state == "paid")
         res = super()._compute_payment_state()
         reopened = paid.filtered(
-            lambda move: move.payment_state != "paid"
-            and move.communication_id.state == "pending"
+            lambda move: not move._is_donation_received()
+            and move.communication_id.state in ("pending", "call", "failure")
         )
-        for invoice in reopened:
-            invoice.with_delay_sh(
+        if reopened:
+            reopened.with_delay_sh(
                 "_cancel_unpaid_thankyou_letter",
                 channel="root.thankyou_letters",
                 priority=50,
             )
         return res
 
+    def _is_donation_received(self):
+        """Whether the donor can be thanked. An invoice in payment is received:
+        it is only waiting for its bank line. A journal entry has no payment."""
+        self.ensure_one()
+        return not self.is_invoice(include_receipts=True) or self.payment_state in (
+            "paid",
+            "in_payment",
+        )
+
     def _cancel_unpaid_thankyou_letter(self):
         """Queued when invoices are open again. The ones paid again before the
-        job runs keep their letter."""
-        self.filtered(
-            lambda move: move.payment_state != "paid"
+        job runs keep their letter, the deleted ones are skipped."""
+        self.exists().filtered(
+            lambda move: not move._is_donation_received()
         ).cancel_thankyou_letter()
 
     def group_by_partner(self):

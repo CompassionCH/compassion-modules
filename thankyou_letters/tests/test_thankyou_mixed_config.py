@@ -8,11 +8,11 @@
 ##############################################################################
 from odoo.tests import tagged
 
-from odoo.addons.account.tests.common import AccountTestInvoicingCommon
+from .common import ThankYouCase
 
 
 @tagged("post_install", "-at_install")
-class TestThankYouMixedConfig(AccountTestInvoicingCommon):
+class TestThankYouMixedConfig(ThankYouCase):
     """A donation can ask for a specific thank you (e.g. Christmas). When an
     invoice holds donations asking for different thank you letters (e.g. a
     MyCompassion basket), the standard thank you is used for all of them.
