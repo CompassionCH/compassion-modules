@@ -218,7 +218,8 @@ class EventCompassion(models.Model):
     def _bank_income_domain(self):
         """Lines of the events booked on an income account directly from a bank
         statement line, without invoice nor sponsorship. The money is received,
-        but such an entry never gets the paid state."""
+        but such an entry never gets the paid state. A refund (debit) is left
+        out: its negative analytic line already makes it an expense."""
         return [
             ("event_id", "in", self._origin.ids),
             ("contract_id", "=", False),
@@ -226,6 +227,7 @@ class EventCompassion(models.Model):
             ("move_id.statement_line_id", "!=", False),
             ("parent_state", "=", "posted"),
             ("account_id.account_type", "in", ("income", "income_other")),
+            ("balance", "<", 0.0),
         ]
 
     def _income_domain(self):

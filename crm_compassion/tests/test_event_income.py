@@ -101,10 +101,16 @@ class TestEventIncome(TransactionCase):
         donation = self._bank_line(100)
         self.assertEqual(donation.event_id, self.event)
         self.assertEqual(self.event.total_income, 100)
-        refund = self._bank_line(-30)
-        self.assertEqual(self.event.total_income, 70)
-        self.assertEqual(self.event.income_line_ids, donation | refund)
-        self.assertEqual(self.event.balance, 70 - self.event.total_expense)
+        self.assertEqual(self.event.income_line_ids, donation)
+        self.assertEqual(self.event.balance, 100)
+
+    def test_bank_refund_is_deducted_once(self):
+        donation = self._bank_line(100)
+        self._bank_line(-30)
+        self.assertEqual(self.event.income_line_ids, donation)
+        self.assertEqual(self.event.total_income, 100)
+        self.assertEqual(self.event.total_expense, 30)
+        self.assertEqual(self.event.balance, 70)
 
     def test_other_bank_lines_are_not_income(self):
         expense = self._bank_line(-20, account=self.expense_account)
