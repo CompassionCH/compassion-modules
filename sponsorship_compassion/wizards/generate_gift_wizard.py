@@ -83,7 +83,6 @@ class GenerateGiftWizard(models.TransientModel):
             invoice = invoice_obj.with_context(default_contract_id=contract.id).create(
                 inv_data
             )
-            invoice.partner_bank_id = contract.partner_id.bank_ids[:1].id
             invoice.action_post()
             invoice_ids.append(invoice.id)
         return {
