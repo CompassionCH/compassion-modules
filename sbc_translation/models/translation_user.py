@@ -5,7 +5,6 @@ from psycopg2 import IntegrityError
 
 from odoo import _, api, fields, models
 from odoo.tools import mute_logger
-from odoo.tools.image import image_data_uri
 
 _logger = logging.getLogger(__name__)
 
@@ -369,8 +368,6 @@ class TranslationUser(models.Model):
     def _get_formatted_badges(self):
         self.ensure_one()
 
-        base_url = self.env["ir.config_parameter"].sudo().get_param("web.base.url")
-
         Badge = self.env["translation.badge"]
         UserBadge = self.env["translation.user.badge"]
         Correspondence = self.env["correspondence"]
@@ -450,13 +447,7 @@ class TranslationUser(models.Model):
                 "name": badge.name,
                 "description": badge.description or "",
                 "type": badge.badge_type,
-                # Inline the icon: the platform authenticates with a bearer token,
-                # which <img> requests to /web/image would not carry.
-                "icon_url": (
-                    image_data_uri(badge.icon)
-                    if badge.icon
-                    else f"{base_url}/web/static/img/smile.svg"
-                ),
+                "icon_url": badge._get_icon_url(),
                 "is_unlocked": is_unlocked,
                 "current": current_value,
                 "progress": progress,
@@ -522,6 +513,41 @@ class TranslationUser(models.Model):
         if translator:
             return translator._get_formatted_badges()
         return []
+
+    @api.model
+    def claim_new_badges(self):
+        """
+        Translation Platform API call to fetch the badges the user was not told
+        about yet, the oldest first. They are marked as notified, so each badge is
+        returned only once: the platform must show what it receives.
+        """
+        translator = self.search([("user_id", "=", self.env.uid)], limit=1)
+        if not translator:
+            return []
+        # Translators may only read their badges: sudo to mark them as notified.
+        # When two calls run at once, the second write fails with a serialization
+        # error, then Odoo replays that call, which finds the badges notified.
+        new_badges = (
+            self.env["translation.user.badge"]
+            .sudo()
+            .search(
+                [
+                    ("translator_id", "=", translator.id),
+                    ("notified_date", "=", False),
+                ],
+                order="unlocked_date, id",
+            )
+        )
+        new_badges.write({"notified_date": fields.Datetime.now()})
+        return [
+            {
+                "id": badge.id,
+                "name": badge.name,
+                "description": badge.description or "",
+                "icon_url": badge._get_icon_url(),
+            }
+            for badge in new_badges.badge_id
+        ]
 
     @api.model
     def cron_evaluate_existing_badges(self):
