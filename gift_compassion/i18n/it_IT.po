@@ -647,6 +647,12 @@ msgstr "Motivo di mancata consegna"
 #. module: gift_compassion
 #. odoo-python
 #: code:addons/gift_compassion/models/gift_threshold_settings.py:0
+msgid "Once a year"
+msgstr "Una volta all'anno"
+
+#. module: gift_compassion
+#. odoo-python
+#: code:addons/gift_compassion/models/gift_threshold_settings.py:0
 msgid "Unlimited"
 msgstr "Illimitato"
 

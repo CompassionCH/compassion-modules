@@ -101,6 +101,8 @@ class GiftThresholdSettings(models.Model):
         if not self.gift_frequency:
             return _("Unlimited")
         if self.yearly_threshold:
+            if self.gift_frequency == 1:
+                return _("Once a year")
             return _("%s / year") % self.gift_frequency
         return _("%s total") % self.gift_frequency
 

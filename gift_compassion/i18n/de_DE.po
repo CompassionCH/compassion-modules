@@ -649,6 +649,12 @@ msgstr "Grund der Unzustellbarkeit"
 #. module: gift_compassion
 #. odoo-python
 #: code:addons/gift_compassion/models/gift_threshold_settings.py:0
+msgid "Once a year"
+msgstr "Einmal pro Jahr"
+
+#. module: gift_compassion
+#. odoo-python
+#: code:addons/gift_compassion/models/gift_threshold_settings.py:0
 msgid "Unlimited"
 msgstr "Unbegrenzt"
 
