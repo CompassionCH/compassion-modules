@@ -899,3 +899,17 @@ msgstr "l'utente avrà accesso alla piattaforma di traduzione."
 #: model_terms:ir.ui.view,arch_db:sbc_translation.correspondence_translation_kanban
 msgid "translation priority"
 msgstr "priorità di traduzione"
+
+#. module: sbc_translation
+#: model:ir.model.fields,field_description:sbc_translation.field_translation_user_badge__notified_date
+msgid "Notified On"
+msgstr "Notificato il"
+
+#. module: sbc_translation
+#: model:ir.model.fields,help:sbc_translation.field_translation_user_badge__notified_date
+msgid ""
+"When the translation platform told the translator about this badge. Empty "
+"until then."
+msgstr ""
+"Data in cui la piattaforma di traduzione ha annunciato questo badge al "
+"traduttore. Vuoto fino ad allora."

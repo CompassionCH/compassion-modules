@@ -1,5 +1,6 @@
 from odoo import _, api, fields, models
 from odoo.exceptions import ValidationError
+from odoo.tools.image import image_data_uri
 
 
 class TranslationBadge(models.Model):
@@ -84,6 +85,16 @@ class TranslationBadge(models.Model):
             )._update_state()
         return res
 
+    def _get_icon_url(self):
+        """Icon of the badge, for the translation platform."""
+        self.ensure_one()
+        if self.icon:
+            # Inline the icon: the platform authenticates with a bearer token,
+            # which <img> requests to /web/image would not carry.
+            return image_data_uri(self.icon)
+        base_url = self.env["ir.config_parameter"].sudo().get_param("web.base.url")
+        return f"{base_url}/web/static/img/smile.svg"
+
 
 class TranslationUserBadge(models.Model):
     _name = "translation.user.badge"
@@ -105,6 +116,13 @@ class TranslationUserBadge(models.Model):
     unlocked_date = fields.Datetime(
         string="Unlocked On",
         default=fields.Datetime.now,
+    )
+
+    notified_date = fields.Datetime(
+        string="Notified On",
+        readonly=True,
+        help="When the translation platform told the translator about this badge. "
+        "Empty until then.",
     )
 
     _sql_constraints = [
