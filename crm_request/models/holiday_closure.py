@@ -13,6 +13,7 @@ from pandas.tseries.offsets import BDay
 
 from odoo import _, api, fields, models
 from odoo.exceptions import ValidationError
+from odoo.tools import format_date
 
 
 class HolidayClosure(models.Model):
@@ -70,7 +71,7 @@ class HolidayClosure(models.Model):
             def var_replace(match, holiday=holiday):
                 value = getattr(holiday, match.group(1), "")
                 if isinstance(value, datetime.date):
-                    value = holiday.get_date(match.group(1), "full")
+                    value = format_date(self.env, value, date_format="full")
                 if not isinstance(value, str):
                     value = str(value)
                 return value
@@ -83,8 +84,8 @@ class HolidayClosure(models.Model):
         user = self.env["res.users"]
         template = self.get_holiday_template()
         if template._name == "partner.communication.config":
-            omr_config = template.get_config_for_lang(self.env.lang)[0]
-            user = omr_config.user_id or template.user_id
+            lang = self.env["res.lang"]._lang_get(self.env.lang)
+            user = template.get_default_config(lang).user_id or template.user_id
         for holiday in self:
             holiday.signature = user.signature or _("The Compassion team")
 
