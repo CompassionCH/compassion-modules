@@ -28,3 +28,9 @@ To use this module, you need to:
       Scores and ranks can never be edited manually.
     - Translators can choose to appear as "Anonymous translator" on the
       leaderboards (Leaderboard visibility field on the translator).
+
+3.  Badges (/Translation Platform/Badges, managers only)
+    - The translation platform notifies a translator once for each badge
+      they unlock: right after they submit the letter, or the next time
+      they use the platform when the badge comes later (letter approved
+      by a supervisor, daily evaluation of the badges).

@@ -1254,3 +1254,17 @@ msgstr "Typ"
 #: model_terms:ir.ui.view,arch_db:sbc_translation.view_translation_leaderboard_search
 msgid "Weekly"
 msgstr "Wöchentlich"
+
+#. module: sbc_translation
+#: model:ir.model.fields,field_description:sbc_translation.field_translation_user_badge__notified_date
+msgid "Notified On"
+msgstr "Benachrichtigt am"
+
+#. module: sbc_translation
+#: model:ir.model.fields,help:sbc_translation.field_translation_user_badge__notified_date
+msgid ""
+"When the translation platform told the translator about this badge. Empty "
+"until then."
+msgstr ""
+"Zeitpunkt, zu dem die Übersetzungsplattform die Übersetzerin oder den "
+"Übersetzer über dieses Abzeichen informiert hat. Bis dahin leer."
